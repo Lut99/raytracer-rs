@@ -11,6 +11,9 @@ use std::path::PathBuf;
 use log::debug;
 
 use super::{Buffer, Depth, Texture};
+use crate::math::Camera;
+use crate::spec::materials::Material;
+use crate::spec::objects::ObjectRenderer;
 
 
 /***** CONSTANTS *****/
@@ -59,111 +62,161 @@ impl Vertex {
 
 
 /***** LIBRARY *****/
-pub struct Pipeline {
-    pipeline: wgpu::RenderPipeline,
-    vbuffer:  Buffer<'static, &'static [Vertex]>,
-    ibuffer:  Buffer<'static, &'static [u16]>,
-    tex:      Texture,
+/// Defines a single "GPU codeblock" that renders a single object/material combination.
+pub struct Pipeline<O, M> {
+    /// Everything object-specific.
+    obj: O,
+    /// Everything material-specific.
+    mat: M,
+    /// The resulting GPU pipeline.
+    gpu: Option<wgpu::RenderPipeline>,
 }
 
 // Constructors
-impl Pipeline {
+impl<O, M> Pipeline<O, M> {
     /// Constructor for a Pipeline.
     ///
     /// # Arguments
-    /// - `device`: The [`wgpu::Device`] to create the pipeline on.
-    /// - `surface_format`: The format of the target rendering surface.
-    /// - `tex_bind_layout`: The [`wgpu::BindGroupLayout`] of textures.
-    /// - `cam_bind_layout`: The [`wgpu::BindGroupLayout`] of cameras.
+    /// - `obj`: Anything `O`bject-specific about this pipeline.
+    /// - `mat`: Anything `M`aterial-specific about this pipeline.
     ///
     /// # Returns
     /// A new Pipeline.
-    pub fn new(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        surface_format: wgpu::TextureFormat,
-        tex_sampler: &wgpu::Sampler,
-        tex_bind_layout: &wgpu::BindGroupLayout,
-        cam_bind_layout: &wgpu::BindGroupLayout,
-    ) -> Self {
+    pub const fn new(obj: O, mat: M) -> Self {
+        //         // Prepare loading the pipeline
+        //         debug!(target: "Pipeline::new", "Loading shaders...");
+        //         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        //             label:  Some("shader"),
+        //             source: wgpu::ShaderSource::Wgsl(include_str!("../shaders/shader.wgsl").into()),
+        //         });
+        //         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        //             label: Some("render pipeline layout"),
+        //             bind_group_layouts: &[Some(tex_bind_layout), Some(cam_bind_layout)],
+        //             immediate_size: 0,
+        //         });
+        //
+        //         // Create the pipeline
+        //         debug!(target: "Pipeline::new", "Creating render pipeline...");
+        //         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        //             label: Some("render pipeline"),
+        //             layout: Some(&pipeline_layout),
+        //             vertex: wgpu::VertexState {
+        //                 module: &shader,
+        //                 entry_point: Some("vs_main"),
+        //                 buffers: &[Some(Vertex::desc())],
+        //                 compilation_options: wgpu::PipelineCompilationOptions::default(),
+        //             },
+        //             fragment: Some(wgpu::FragmentState {
+        //                 module: &shader,
+        //                 entry_point: Some("fs_main"),
+        //                 targets: &[Some(wgpu::ColorTargetState {
+        //                     format:     surface_format,
+        //                     blend:      Some(wgpu::BlendState::REPLACE),
+        //                     write_mask: wgpu::ColorWrites::ALL,
+        //                 })],
+        //                 compilation_options: wgpu::PipelineCompilationOptions::default(),
+        //             }),
+        //             primitive: wgpu::PrimitiveState {
+        //                 topology: wgpu::PrimitiveTopology::TriangleList,
+        //                 strip_index_format: None,
+        //                 front_face: wgpu::FrontFace::Ccw,
+        //                 cull_mode: Some(wgpu::Face::Back),
+        //                 polygon_mode: wgpu::PolygonMode::Fill,
+        //                 unclipped_depth: false,
+        //                 conservative: false,
+        //             },
+        //             depth_stencil: Some(Depth::depth_stencil_state()),
+        //             multisample: wgpu::MultisampleState { count: 1, mask: !0, alpha_to_coverage_enabled: false },
+        //             multiview_mask: None,
+        //             cache: None,
+        //         });
+        //
+        //         // Create the buffers
+        //         debug!(target: "State::new", "Creating vertex buffer...");
+        //         let mut vbuffer = Buffer::with_label_and_data(wgpu::BufferUsages::VERTEX, "vertex buffer", VERTICES);
+        //         vbuffer.load_gpu(&device, |v| bytemuck::cast_slice(v));
+        //
+        //         debug!(target: "State::new", "Creating index buffer...");
+        //         let mut ibuffer = Buffer::with_label_and_data(wgpu::BufferUsages::INDEX, "index buffer", INDICES);
+        //         ibuffer.load_gpu(&device, |i| bytemuck::cast_slice(i));
+        //
+        //         // Create the texture
+        //         debug!(target: "State::new", "Creating texture...");
+        //         let mut tex = Texture::from_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pollo.jpg")).unwrap();
+        //         tex.load_gpu(device, queue, tex_sampler, tex_bind_layout);
+        //
+        //         // Done, create self
+        //         Self { pipeline, vbuffer, ibuffer, tex }
+
+        Self { obj, mat, gpu: None }
+    }
+}
+
+// GPU
+impl<O: ObjectRenderer, M: Material> Pipeline<O, M> {
+    /// Loads the GPU structures for this pipeline.
+    ///
+    /// # Arguments
+    /// - `device`: The [`wgpu::Device`] to create the structures on.
+    /// - `queue`: The [`wgpu::Queue`] to talk to the `device` with.
+    /// - `cam_layout`: A [`wgpu::BindGroupLayout`] for the camera's uniform buffer.
+    pub fn load_gpu(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, cam_layout: &wgpu::BindGroupLayout) {
         // Prepare loading the pipeline
-        debug!(target: "Pipeline::new", "Loading shaders...");
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label:  Some("shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("../shaders/shader.wgsl").into()),
-        });
+        debug!(target: "Pipeline::load_gpu", "Loading shaders...");
+        let vshader = device.create_shader_module(O::SHADER_MODULE_DESCRIPTOR);
+        let vstate = O::vertex_state(&vshader);
+        let fshader = device.create_shader_module(M::SHADER_MODULE_DESCRIPTOR);
+        let fstate = M::fragment_state(&fshader);
+
+        // Create the layout for this pipeline
+        let mut layouts: Vec<Option<&wgpu::BindGroupLayout>> = vec![Some(cam_layout)];
+        layouts.extend(O::bind_group_layouts().map(|l| Some(l))); // NOTE: Don't abbreviate to `Some`, ruins lifetimes
+        layouts.extend(M::bind_group_layouts().map(|l| Some(l))); // NOTE: Don't abbreviate to `Some`, ruins lifetimes
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("render pipeline layout"),
-            bind_group_layouts: &[Some(tex_bind_layout), Some(cam_bind_layout)],
+            bind_group_layouts: &layouts,
             immediate_size: 0,
         });
 
         // Create the pipeline
-        debug!(target: "Pipeline::new", "Creating render pipeline...");
+        debug!(target: "Pipeline::load_gpu", "Creating render pipeline...");
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("render pipeline"),
             layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::desc())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format:     surface_format,
-                    blend:      Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                polygon_mode: wgpu::PolygonMode::Fill,
-                unclipped_depth: false,
-                conservative: false,
-            },
+            vertex: vstate,
+            fragment: Some(fstate),
+            primitive: O::PRIMITIVE_STATE,
             depth_stencil: Some(Depth::depth_stencil_state()),
             multisample: wgpu::MultisampleState { count: 1, mask: !0, alpha_to_coverage_enabled: false },
             multiview_mask: None,
             cache: None,
         });
 
-        // Create the buffers
-        debug!(target: "State::new", "Creating vertex buffer...");
-        let mut vbuffer = Buffer::with_label_and_data(wgpu::BufferUsages::VERTEX, "vertex buffer", VERTICES);
-        vbuffer.load_gpu(&device, |v| bytemuck::cast_slice(v));
-
-        debug!(target: "State::new", "Creating index buffer...");
-        let mut ibuffer = Buffer::with_label_and_data(wgpu::BufferUsages::INDEX, "index buffer", INDICES);
-        ibuffer.load_gpu(&device, |i| bytemuck::cast_slice(i));
-
-        // Create the texture
-        debug!(target: "State::new", "Creating texture...");
-        let mut tex = Texture::from_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pollo.jpg")).unwrap();
-        tex.load_gpu(device, queue, tex_sampler, tex_bind_layout);
-
-        // Done, create self
-        Self { pipeline, vbuffer, ibuffer, tex }
+        // Store in self
+        self.gpu = Some(pipeline);
     }
-}
 
-// GPU
-impl Pipeline {
-    /// Returns the internal [`wgpu::RenderPipeline`].
-    pub const fn pipeline(&self) -> &wgpu::RenderPipeline { &self.pipeline }
 
-    /// Returns the internal vertex buffer.
-    pub const fn vbuf(&self) -> &Buffer<'static, &'static [Vertex]> { &self.vbuffer }
 
-    /// Returns the internal index buffer.
-    pub const fn ibuf(&self) -> &Buffer<'static, &'static [u16]> { &self.ibuffer }
+    /// Writes this pipeline's draw call to a render pass.
+    ///
+    /// # Arguments
+    /// - `cam`: A [`Camera`] passed to object in this pipeline's shaders.
+    /// - `pass`: The [`wgpu::RenderPass`] to write to.
+    ///
+    /// # Panics
+    /// This function panics if you called it without calling [`Pipeline::load_gpu()`] first.
+    #[track_caller]
+    pub fn record_on(&self, cam: &Camera, pass: &mut wgpu::RenderPass) {
+        let Some(pipeline) = &self.gpu else { panic!("Cannot call Pipeline::record_on() before calling Pipeline::load_gpu()") };
 
-    /// Returns the internal [`wgpu::BindGroup`] for the texture.
-    pub const fn tex_bind_group(&self) -> &wgpu::BindGroup { self.tex.bind_group() }
+        // Write the structs
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, cam.bind_group(), &[]);
+
+        pass.set_bind_group(0, self.tex.bind_group(), &[]);
+        pass.set_vertex_buffer(0, self.vbuffer.buffer_slice(..));
+        pass.set_index_buffer(self.ibuffer.buffer_slice(..), wgpu::IndexFormat::Uint16);
+        pass.draw_indexed(0..self.ibuffer.get().unwrap().len() as u32, 0, 0..1);
+    }
 }

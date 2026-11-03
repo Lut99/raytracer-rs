@@ -2469,6 +2469,7 @@ dependencies = [
  "humanlog 0.2.0 (git+https://github.com/Lut99/humanlog-rs?tag=v0.2.0)",
  "image",
  "log",
+ "paste",
  "pollster",
  "raytracer 0.3.0",
  "thiserror 2.0.20",

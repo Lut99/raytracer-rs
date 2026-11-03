@@ -312,13 +312,8 @@ impl State {
                 multiview_mask: None,
             });
 
-            // Add the pipeline
-            render_pass.set_pipeline(self.pipeline.pipeline());
-            render_pass.set_bind_group(0, self.pipeline.tex_bind_group(), &[]);
-            render_pass.set_bind_group(1, self.cam.bind_group(), &[]);
-            render_pass.set_vertex_buffer(0, self.pipeline.vbuf().buffer_slice(..));
-            render_pass.set_index_buffer(self.pipeline.ibuf().buffer_slice(..), wgpu::IndexFormat::Uint16);
-            render_pass.draw_indexed(0..self.pipeline.ibuf().get().unwrap().len() as u32, 0, 0..1);
+            // Record the pipeline on the pass
+            self.pipeline.record_on(&self.cam, &mut render_pass);
         }
 
         // Submit the encoder
