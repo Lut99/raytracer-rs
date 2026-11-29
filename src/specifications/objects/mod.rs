@@ -272,6 +272,37 @@ pub enum JsonObject {
     Group(Group),
 }
 
+// JsonObject
+impl JsonObject {
+    /// Decompresses a list of JsonObjects in order to remove the groups from the list.
+    ///
+    /// # Arguments
+    /// - `objs`: A list of [`JsonObject`]s to decompress.
+    /// - `res`: A list of [`Object`]s to decompress to.
+    pub fn decompress(objs: impl IntoIterator<Item = JsonObject>, res: &mut Vec<Object<DynObject, Material>>) {
+        for obj in objs {
+            match obj {
+                #[cfg(feature = "obj")]
+                JsonObject::Model(_) => panic!("Encountered unloaded model; please load it first."),
+                JsonObject::Object(o) => res.push(o),
+                JsonObject::Group(g) => {
+                    // Convert the nested objects
+                    // NOTE: We can do this trick of later adding the transforms because we
+                    // only add objects to the lists, ever. Also note that the order of
+                    // transforms helps us here: we expect inner transforms to be executed
+                    // first.
+                    let start_i: usize = res.len();
+                    Self::decompress(g.objs, res);
+                    // Move the transforms from the group onto the objects
+                    for obj in &mut res[start_i..] {
+                        obj.transforms.extend(g.transforms.clone());
+                    }
+                },
+            }
+        }
+    }
+}
+
 // Interfaces
 impl Loadable for JsonObject {
     type Error = JsonObjectLoadError;

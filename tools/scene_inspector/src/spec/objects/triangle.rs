@@ -47,36 +47,38 @@ impl Vertex {
 pub struct TriangleRenderer;
 
 // Interface
-impl ObjectRenderer for TriangleRenderer {
-    const SHADER_MODULE_DESCRIPTOR: wgpu::ShaderModuleDescriptor<'static> = wgpu::ShaderModuleDescriptor {
-        label:  Some("triangle shader module"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(include_str!("./triangle.wgsl"))),
-    };
+impl<M> ObjectRenderer<M> for TriangleRenderer {
+    type Elem = Triangle<M>;
 
-    const PRIMITIVE_STATE: wgpu::PrimitiveState = wgpu::PrimitiveState {
-        topology: wgpu::PrimitiveTopology::TriangleList,
-        strip_index_format: None,
-        front_face: wgpu::FrontFace::Ccw,
-        cull_mode: Some(wgpu::Face::Back),
-        polygon_mode: wgpu::PolygonMode::Fill,
-        unclipped_depth: false,
-        conservative: false,
-    };
-
-    #[inline]
-    fn vertex_state(shader: &wgpu::ShaderModule) -> wgpu::VertexState<'_> {
-        const VERTEX_STATE_BUFFERS: &'static [Option<wgpu::VertexBufferLayout<'static>>; 1] = &[Some(Vertex::desc())];
-        wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            buffers: VERTEX_STATE_BUFFERS,
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }
-    }
-
-    #[inline]
-    fn bind_group_layouts() -> impl Iterator<Item = &'static wgpu::BindGroupLayout> { [].into_iter() }
-
-    #[inline]
-    fn record_on(&self, bind_index: &mut u32, pass: &mut wgpu::RenderPass) {}
+    //     const SHADER_MODULE_DESCRIPTOR: wgpu::ShaderModuleDescriptor<'static> = wgpu::ShaderModuleDescriptor {
+    //         label:  Some("triangle shader module"),
+    //         source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(include_str!("./triangle.wgsl"))),
+    //     };
+    //
+    //     const PRIMITIVE_STATE: wgpu::PrimitiveState = wgpu::PrimitiveState {
+    //         topology: wgpu::PrimitiveTopology::TriangleList,
+    //         strip_index_format: None,
+    //         front_face: wgpu::FrontFace::Ccw,
+    //         cull_mode: Some(wgpu::Face::Back),
+    //         polygon_mode: wgpu::PolygonMode::Fill,
+    //         unclipped_depth: false,
+    //         conservative: false,
+    //     };
+    //
+    //     #[inline]
+    //     fn vertex_state(shader: &wgpu::ShaderModule) -> wgpu::VertexState<'_> {
+    //         const VERTEX_STATE_BUFFERS: &'static [Option<wgpu::VertexBufferLayout<'static>>; 1] = &[Some(Vertex::desc())];
+    //         wgpu::VertexState {
+    //             module: shader,
+    //             entry_point: Some("vs_main"),
+    //             buffers: VERTEX_STATE_BUFFERS,
+    //             compilation_options: wgpu::PipelineCompilationOptions::default(),
+    //         }
+    //     }
+    //
+    //     #[inline]
+    //     fn bind_group_layouts() -> impl Iterator<Item = &'static wgpu::BindGroupLayout> { [].into_iter() }
+    //
+    //     #[inline]
+    //     fn record_on(&self, bind_index: &mut u32, pass: &mut wgpu::RenderPass) {}
 }

@@ -9,6 +9,7 @@
 pub mod buffer;
 pub mod pipeline;
 pub mod texture;
+pub mod world;
 
 // Exports
 pub use buffer::Buffer;

@@ -9,13 +9,15 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use log::{debug, info};
+use raytracer::specifications::scene::SceneFile;
 use thiserror::Error;
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::KeyCode;
 use winit::window::Window;
 
 use super::gpu::Texture;
-use crate::gpu::{Depth, Pipeline};
+use crate::gpu::Depth;
+use crate::gpu::world::World;
 use crate::logic::camera_controller::CameraController;
 use crate::math::{Camera, Interval, Vec3};
 
@@ -84,13 +86,11 @@ pub struct State {
     surface: wgpu::Surface<'static>,
     /// Depth buffer for correctly ordering objects.
     depth_buffer: Depth,
-    /// The camera.
-    cam: Camera,
     /// A controller for the camera.
     cam_controller: CameraController,
 
     // Pipelines
-    pipeline: Pipeline,
+    world: World,
 
     // State
     /// Did we configure the surface yet?
@@ -105,11 +105,12 @@ impl State {
     ///
     /// # Arguments
     /// - `window`: A [`Window`] to build the app around.
+    /// - `scene`: A [`SceneFile`] to render.
     ///
     /// # Returns
     /// A new State.
     #[inline]
-    pub async fn new(window: Arc<Window>) -> Result<Self, Error> {
+    pub async fn new(window: Arc<Window>, scene: SceneFile) -> Result<Self, Error> {
         let size = window.inner_size();
         debug!(target: "State::new", "Input window size: {}x{}", size.width, size.height);
 
@@ -193,8 +194,9 @@ impl State {
         );
         cam.load_gpu(&device);
 
-        // Create all pipeline combinations
-        let pipeline = Pipeline::new(&device, &queue, config.format, &tex_sampler, &tex_bind_layout, cam.bind_group_layout());
+        // Create the world from the scene
+        let mut world = World::from_scene_file(scene);
+        world.load_gpu(&device, surface_format, cam.bind_group_layout());
 
         // Finally create self
         info!(target: "State::new", "Initialization success");
@@ -205,9 +207,8 @@ impl State {
             queue,
             surface,
             depth_buffer,
-            cam,
             cam_controller: Default::default(),
-            pipeline,
+            world,
             is_surface_configured: false,
             last_update: Instant::now(),
         })
@@ -258,8 +259,8 @@ impl State {
         let since_last_update = self.last_update.elapsed();
         self.last_update = Instant::now();
 
-        self.cam_controller.update_camera(since_last_update, &mut self.cam);
-        self.cam.sync_gpu(&self.queue);
+        self.cam_controller.update_camera(since_last_update, &mut self.world.cam);
+        self.world.cam.sync_gpu(&self.queue);
     }
 
 
@@ -313,7 +314,7 @@ impl State {
             });
 
             // Record the pipeline on the pass
-            self.pipeline.record_on(&self.cam, &mut render_pass);
+            self.world.record_on(&mut render_pass);
         }
 
         // Submit the encoder

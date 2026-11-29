@@ -235,31 +235,8 @@ impl HitList {
     /// # Returns
     /// A new HitList that is created to match the given JsonObject.
     pub fn with_objs(split_mode: SplitMode, ts: Range<u64>, objs: impl IntoIterator<Item = JsonObject>) -> Self {
-        // Decompress the objects by removing the groups
-        fn _decompress_json_object(objs: impl IntoIterator<Item = JsonObject>, res: &mut Vec<Object<DynObject, Material>>) {
-            for obj in objs {
-                match obj {
-                    #[cfg(feature = "obj")]
-                    JsonObject::Model(_) => panic!("Encountered unloaded model; please load it first."),
-                    JsonObject::Object(o) => res.push(o),
-                    JsonObject::Group(g) => {
-                        // Convert the nested objects
-                        // NOTE: We can do this trick of later adding the transforms because we
-                        // only add objects to the lists, ever. Also note that the order of
-                        // transforms helps us here: we expect inner transforms to be executed
-                        // first.
-                        let start_i: usize = res.len();
-                        _decompress_json_object(g.objs, res);
-                        // Move the transforms from the group onto the objects
-                        for obj in &mut res[start_i..] {
-                            obj.transforms.extend(g.transforms.clone());
-                        }
-                    },
-                }
-            }
-        }
         let mut dobjs = Vec::new();
-        _decompress_json_object(objs, &mut dobjs);
+        JsonObject::decompress(objs, &mut dobjs);
 
         // Early escape clause for empty lists
         if dobjs.is_empty() {

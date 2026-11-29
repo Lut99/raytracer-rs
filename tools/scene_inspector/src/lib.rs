@@ -14,12 +14,14 @@ pub mod math;
 pub mod spec;
 pub mod state;
 
-use std::path::PathBuf;
 // Imports
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use error_trace::toplevel;
+use error_trace::{ErrorTrace as _, toplevel};
 use log::{debug, error, info};
+use raytracer::specifications::Loadable as _;
+use raytracer::specifications::scene::SceneFile;
 pub use state::State;
 use winit::application::ApplicationHandler;
 use winit::event::{KeyEvent, WindowEvent};
@@ -69,14 +71,34 @@ impl ApplicationHandler<State> for App {
         };
 
         // Create a new state with that window and that's it
-        debug!("Creating state...");
-        self.state = match pollster::block_on(State::new(window)) {
-            Ok(state) => Some(state),
-            Err(err) => {
-                error!("{}", toplevel!(("Failed to create state"), err));
-                return;
-            },
-        };
+        if self.state.is_none() {
+            debug!("Loading scene file {:?}...", self.scene);
+            let mut scene: SceneFile = match SceneFile::from_path(&self.scene) {
+                Ok(scene) => scene,
+                Err(err) => {
+                    error!("{}", err.trace());
+                    error!("Not loading state...");
+                    return;
+                },
+            };
+            // Load external files
+            for (i, obj) in scene.objects.iter_mut().enumerate() {
+                if let Err(err) = obj.load(self.scene.parent().unwrap_or(&self.scene)) {
+                    error!("{}", toplevel!(("Failed to load external references in object {i}"), err));
+                    error!("Not loading state...");
+                    return;
+                }
+            }
+
+            debug!("Creating state...");
+            self.state = match pollster::block_on(State::new(window, scene)) {
+                Ok(state) => Some(state),
+                Err(err) => {
+                    error!("{}", toplevel!(("Failed to create state"), err));
+                    return;
+                },
+            };
+        }
     }
 
     #[inline]

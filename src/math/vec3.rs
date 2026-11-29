@@ -143,68 +143,160 @@ impl Neg for Vec3 {
     fn neg(self) -> Self::Output { Self { x: -self.x, y: -self.y, z: -self.z } }
 }
 
+impl Vec3 {
+    /// Adds two vectors together in `const` time.
+    #[inline(always)]
+    pub const fn add(self, rhs: Self) -> Self { Self { x: self.x + rhs.x, y: self.y + rhs.y, z: self.z + rhs.z } }
+
+    /// Adds a constant to a vector in `const` time.
+    #[inline(always)]
+    pub const fn add_f(self, rhs: f64) -> Self { Self { x: self.x + rhs, y: self.y + rhs, z: self.z + rhs } }
+
+    /// Adds another vector to this vector in `const` time.
+    #[inline(always)]
+    pub const fn add_mut(&mut self, rhs: Self) -> &mut Self {
+        self.x += rhs.x;
+        self.y += rhs.y;
+        self.z += rhs.z;
+        self
+    }
+
+    /// Adds a constant to this vector in `const` time.
+    #[inline(always)]
+    pub const fn add_f_mut(&mut self, rhs: f64) -> &mut Self {
+        self.x += rhs;
+        self.y += rhs;
+        self.z += rhs;
+        self
+    }
+
+
+    /// Subtracts two vectors together in `const` time.
+    #[inline(always)]
+    pub const fn sub(self, rhs: Self) -> Self { Self { x: self.x - rhs.x, y: self.y - rhs.y, z: self.z - rhs.z } }
+
+    /// Subtracts a constant from a vector in `const` time.
+    #[inline(always)]
+    pub const fn sub_f(self, rhs: f64) -> Self { Self { x: self.x - rhs, y: self.y - rhs, z: self.z - rhs } }
+
+    /// Subtracts another vector from this vector in `const` time.
+    #[inline(always)]
+    pub const fn sub_mut(&mut self, rhs: Self) -> &mut Self {
+        self.x -= rhs.x;
+        self.y -= rhs.y;
+        self.z -= rhs.z;
+        self
+    }
+
+    /// Subtracts a constant from this vector in `const` time.
+    #[inline(always)]
+    pub const fn sub_f_mut(&mut self, rhs: f64) -> &mut Self {
+        self.x -= rhs;
+        self.y -= rhs;
+        self.z -= rhs;
+        self
+    }
+
+
+    /// Multiplies two vectors together in `const` time.
+    #[inline(always)]
+    pub const fn mul(self, rhs: Self) -> Self { Self { x: self.x * rhs.x, y: self.y * rhs.y, z: self.z * rhs.z } }
+
+    /// Multiplies a constant to a vector in `const` time.
+    #[inline(always)]
+    pub const fn mul_f(self, rhs: f64) -> Self { Self { x: self.x * rhs, y: self.y * rhs, z: self.z * rhs } }
+
+    /// Multiplies another vector to this vector in `const` time.
+    #[inline(always)]
+    pub const fn mul_mut(&mut self, rhs: Self) -> &mut Self {
+        self.x *= rhs.x;
+        self.y *= rhs.y;
+        self.z *= rhs.z;
+        self
+    }
+
+    /// Multiplies a constant with this vector in `const` time.
+    #[inline(always)]
+    pub const fn mul_f_mut(&mut self, rhs: f64) -> &mut Self {
+        self.x *= rhs;
+        self.y *= rhs;
+        self.z *= rhs;
+        self
+    }
+
+
+    /// Divides two vectors together in `const` time.
+    #[inline(always)]
+    pub const fn div(self, rhs: Self) -> Self { Self { x: self.x / rhs.x, y: self.y / rhs.y, z: self.z / rhs.z } }
+
+    /// Divides a vector by a constant in `const` time.
+    #[inline(always)]
+    pub const fn div_f(self, rhs: f64) -> Self { Self { x: self.x / rhs, y: self.y / rhs, z: self.z / rhs } }
+
+    /// Divides this vector by another vector in `const` time.
+    #[inline(always)]
+    pub const fn div_mut(&mut self, rhs: Self) -> &mut Self {
+        self.x /= rhs.x;
+        self.y /= rhs.y;
+        self.z /= rhs.z;
+        self
+    }
+
+    /// Divides this vector by a constant in `const` time.
+    #[inline(always)]
+    pub const fn div_f_mut(&mut self, rhs: f64) -> &mut Self {
+        self.x /= rhs;
+        self.y /= rhs;
+        self.z /= rhs;
+        self
+    }
+}
 impl Add for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn add(self, rhs: Self) -> Self::Output { Self { x: self.x + rhs.x, y: self.y + rhs.y, z: self.z + rhs.z } }
+    fn add(self, rhs: Self) -> Self::Output { self.add(rhs) }
 }
 impl AddAssign for Vec3 {
     #[inline]
-    fn add_assign(&mut self, rhs: Self) {
-        self.x += rhs.x;
-        self.y += rhs.y;
-        self.z += rhs.z;
-    }
+    fn add_assign(&mut self, rhs: Self) { self.add_mut(rhs); }
 }
 impl Sub for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn sub(self, rhs: Self) -> Self::Output { Self { x: self.x - rhs.x, y: self.y - rhs.y, z: self.z - rhs.z } }
+    fn sub(self, rhs: Self) -> Self::Output { self.sub(rhs) }
 }
 impl SubAssign for Vec3 {
     #[inline]
-    fn sub_assign(&mut self, rhs: Self) {
-        self.x -= rhs.x;
-        self.y -= rhs.y;
-        self.z -= rhs.z;
-    }
+    fn sub_assign(&mut self, rhs: Self) { self.sub_mut(rhs); }
 }
 impl Mul for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn mul(self, rhs: Self) -> Self::Output { Self { x: self.x * rhs.x, y: self.y * rhs.y, z: self.z * rhs.z } }
+    fn mul(self, rhs: Self) -> Self::Output { self.mul(rhs) }
 }
 impl MulAssign for Vec3 {
     #[inline]
-    fn mul_assign(&mut self, rhs: Self) {
-        self.x *= rhs.x;
-        self.y *= rhs.y;
-        self.z *= rhs.z;
-    }
+    fn mul_assign(&mut self, rhs: Self) { self.mul_mut(rhs); }
 }
 impl Div for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn div(self, rhs: Self) -> Self::Output { Self { x: self.x / rhs.x, y: self.y / rhs.y, z: self.z / rhs.z } }
+    fn div(self, rhs: Self) -> Self::Output { self.div(rhs) }
 }
 impl DivAssign for Vec3 {
     #[inline]
-    fn div_assign(&mut self, rhs: Self) {
-        self.x /= rhs.x;
-        self.y /= rhs.y;
-        self.z /= rhs.z;
-    }
+    fn div_assign(&mut self, rhs: Self) { self.div_mut(rhs); }
 }
 
 impl Add<fty> for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn add(self, rhs: fty) -> Self::Output { Self { x: self.x + rhs, y: self.y + rhs, z: self.z + rhs } }
+    fn add(self, rhs: fty) -> Self::Output { self.add_f(rhs) }
 }
 impl AddAssign<fty> for Vec3 {
     #[inline]
@@ -218,43 +310,31 @@ impl Sub<fty> for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn sub(self, rhs: fty) -> Self::Output { Self { x: self.x - rhs, y: self.y - rhs, z: self.z - rhs } }
+    fn sub(self, rhs: fty) -> Self::Output { self.sub_f(rhs) }
 }
 impl SubAssign<fty> for Vec3 {
     #[inline]
-    fn sub_assign(&mut self, rhs: fty) {
-        self.x -= rhs;
-        self.y -= rhs;
-        self.z -= rhs;
-    }
+    fn sub_assign(&mut self, rhs: fty) { self.sub_f_mut(rhs); }
 }
 impl Mul<fty> for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn mul(self, rhs: fty) -> Self::Output { Self { x: self.x * rhs, y: self.y * rhs, z: self.z * rhs } }
+    fn mul(self, rhs: fty) -> Self::Output { self.mul_f(rhs) }
 }
 impl MulAssign<fty> for Vec3 {
     #[inline]
-    fn mul_assign(&mut self, rhs: fty) {
-        self.x *= rhs;
-        self.y *= rhs;
-        self.z *= rhs;
-    }
+    fn mul_assign(&mut self, rhs: fty) { self.mul_f_mut(rhs); }
 }
 impl Div<fty> for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn div(self, rhs: fty) -> Self::Output { Self { x: self.x / rhs, y: self.y / rhs, z: self.z / rhs } }
+    fn div(self, rhs: fty) -> Self::Output { self.div_f(rhs) }
 }
 impl DivAssign<fty> for Vec3 {
     #[inline]
-    fn div_assign(&mut self, rhs: fty) {
-        self.x /= rhs;
-        self.y /= rhs;
-        self.z /= rhs;
-    }
+    fn div_assign(&mut self, rhs: fty) { self.div_f_mut(rhs); }
 }
 
 impl Add<Vec3> for f64 {
