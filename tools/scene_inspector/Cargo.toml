@@ -30,3 +30,6 @@ cgmath = "0.18.0"
 
 [features]
 default = []
+
+models = ["raytracer/models"]
+obj = ["raytracer/obj"]

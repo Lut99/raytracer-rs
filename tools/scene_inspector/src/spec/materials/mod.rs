@@ -1,25 +1,65 @@
-//  MATERIALS.rs
+//  MATERIAL.rs
 //    by Lut99
 //
 //  Description:
-//!   Provides rasterization things for materials in the raytracer.
+//!   Defines all supported materials by the rasterizer and how to draw them.
 //
 
 // Modules
+mod diffuse;
+mod simple;
+
+// Exports
+pub use diffuse::Diffuse;
+pub use simple::StaticColor;
+
+
+/***** INTERFACE *****/
+/// Defines how to draw a material.
+pub trait Material: PartialEq {
+    /* Setup */
+    /// Declares how many and which resources to attach to a pipeline for this material.
+    const BIND_GROUP_LAYOUT_DESCRIPTOR: Option<wgpu::BindGroupLayoutDescriptor<'static>>;
+
+    /// Declares where and how to load the shader code for this material.
+    const SHADER_MODULE_DESCRIPTOR: wgpu::ShaderModuleDescriptor<'static>;
+
+    /// Declares the name of the shader entrypoint.
+    const SHADER_ENTRYPOINT: &'static str;
+
+
+    /* GPU */
+    /// Loads any internal GPU resources before rendering.
+    ///
+    /// # Arguments
+    /// - `device`: A [`wgpu::Device`] to create resource on, if applicable.
+    /// - `layout`: A [`wgpu::BindGroupLayout`] created using
+    ///   [`Material::BIND_GROUP_LAYOUT_DESCRIPTOR`] (if there was any).
+    fn load_gpu(&self, device: &wgpu::Device, layout: Option<&wgpu::BindGroupLayout>) -> LoadedMaterial;
+}
+
+
+
 
 
 /***** LIBRARY *****/
-/// Marks something as being a rasterizable material.
-pub trait Material {
-    /// The static [`wgpu::ShaderModuleDescriptor`] for this type.
-    const SHADER_MODULE_DESCRIPTOR: wgpu::ShaderModuleDescriptor<'static>;
+/// Describes a material that is loaded and ready to rumble.
+pub struct LoadedMaterial {
+    /// The list of bind groups to attach at render time.
+    pub bind_groups: Vec<wgpu::BindGroup>,
+}
 
-    /// Creates a new [`wgpu::FragmentState`] for this object's fragment shader.
+// GPU
+impl LoadedMaterial {
+    /// Writes any resources used by this material to the given [`wgpu::RenderPass`].
+    ///
+    /// You can assume [`Material::load_gpu()`] is called before this is called.
     ///
     /// # Arguments
-    /// - `shader`: An already compiled [`ShaderModule`] to put in the fragment state.
-    fn fragment_state(shader: &wgpu::ShaderModule) -> wgpu::FragmentState<'_>;
-
-    /// Returns all of the additional bind groups for this material's shaders.
-    fn bind_group_layouts() -> impl Iterator<Item = &'static wgpu::BindGroupLayout>;
+    /// - `offset`: The offset for bind group indices for this material.
+    pub fn record_on(&self, offset: u32, pass: &mut wgpu::RenderPass<'_>) {
+        for (i, bind_group) in self.bind_groups.iter().enumerate() {
+            pass.set_bind_group(offset + i as u32, bind_group, &[]);
+        }
+    }
 }

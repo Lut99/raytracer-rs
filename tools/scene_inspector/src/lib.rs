@@ -13,6 +13,7 @@ pub mod logic;
 pub mod math;
 pub mod spec;
 pub mod state;
+pub mod world;
 
 // Imports
 use std::path::PathBuf;

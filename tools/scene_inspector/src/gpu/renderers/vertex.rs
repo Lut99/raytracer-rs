@@ -1,0 +1,148 @@
+//  RENDERER.rs
+//    by Lut99
+//
+//  Description:
+//!   A renderer for drawing triangles with one specific (instantiated!)
+//!   material.
+//
+
+use std::marker::PhantomData;
+
+use super::super::pipeline::Pipeline;
+use super::super::vertex::Vertex;
+use super::super::vertex_list::VertexList;
+use crate::spec::materials::{LoadedMaterial, Material};
+
+
+/***** LIBRARY *****/
+/// A renderer for vertices with a diffuse material.
+pub struct VertexRenderer<M> {
+    _mat:     PhantomData<M>,
+    pipeline: Pipeline,
+}
+
+// Constructors
+impl<M: Material> VertexRenderer<M> {
+    /// Creates a new VertexRenderer.
+    ///
+    /// # Arguments
+    /// - `device`: A [`wgpu::Device`] for creating GPU resources on.
+    /// - `surface_format`: A [`wgpu::TextureFormat`] describing what format the target surface
+    ///   has.
+    /// - `cam_bind_group_layout`: A [`wgpu::BindGroupLayout`] created by the camera so it may be
+    ///   attached in your pipeline.
+    pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat, cam_bind_group_layout: &wgpu::BindGroupLayout) -> Self {
+        // Define the bind group layouts for this renderer
+        let mat_bind_group_layout = M::BIND_GROUP_LAYOUT_DESCRIPTOR.as_ref().map(|bgld| device.create_bind_group_layout(bgld));
+
+        // Prepare the shaders
+        // Vertex
+        let vshader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label:  Some(&format!("triangle diffuse renderer shader module")),
+            source: wgpu::ShaderSource::Wgsl(include_str!("./vertex.wgsl").into()),
+        });
+        let vstate = wgpu::VertexState {
+            module: &vshader,
+            entry_point: Some("vs_main"),
+            buffers: &[Some(Vertex::desc())],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        };
+
+        // Fragment
+        let fshader = device.create_shader_module(M::SHADER_MODULE_DESCRIPTOR);
+        let fstate = Some(wgpu::FragmentState {
+            module: &fshader,
+            entry_point: Some(M::SHADER_ENTRYPOINT),
+            targets: &[Some(wgpu::ColorTargetState {
+                format:     surface_format,
+                blend:      Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        });
+
+        // Define the primitive state
+        let pstate = wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            // cull_mode: Some(wgpu::Face::Back),
+            cull_mode: None,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            unclipped_depth: false,
+            conservative: false,
+        };
+
+        // Build the pipeline and, therefor, self
+        Self {
+            _mat:     PhantomData,
+            pipeline: Pipeline::new("triangle diffuse renderer", device, cam_bind_group_layout, mat_bind_group_layout, vstate, fstate, pstate),
+        }
+    }
+}
+
+// Access
+impl<M> VertexRenderer<M> {
+    /// Returns the bind group layout for the material.
+    #[inline(always)]
+    pub const fn mat_bind_group_layout(&self) -> Option<&wgpu::BindGroupLayout> { self.pipeline.mat_bind_group_layout() }
+}
+
+// GPU
+impl<M> VertexRenderer<M> {
+    /// Writes this Pipeline's global part to the given render pass.
+    ///
+    /// Call the resulting [`PipelineRecord::record_draw()`] to give it objects and data to render.
+    ///
+    /// # Arguments
+    /// - `pass`: The [`wgpu::RenderPass`] to render on.
+    pub fn start_record_on<'p, 'e>(&self, pass: &'p mut wgpu::RenderPass<'e>) -> MatRecord<'p, 'e> {
+        // Prepare the pipeline
+        self.pipeline.record_on(pass);
+
+        // Continue recording
+        MatRecord(pass)
+    }
+}
+
+
+
+/// Allows one to inject material properties in the render pass.
+pub struct MatRecord<'p, 'e>(&'p mut wgpu::RenderPass<'e>);
+
+// GPU
+impl<'p, 'e> MatRecord<'p, 'e> {
+    /// Writes a draw call to the internal render pass using the given data.
+    ///
+    /// # Arguments
+    /// - `mat`: A [`Material`] containing the vertices to draw.
+    #[track_caller]
+    pub fn record_mat(&mut self, mat: &LoadedMaterial) -> DrawRecord<'_, 'e> {
+        // Attach the material resources
+        mat.record_on(1, self.0);
+
+        // Continue recording
+        DrawRecord(self.0)
+    }
+}
+
+
+
+/// Allows one to do the last recording step which includes a draw call.
+pub struct DrawRecord<'p, 'e>(&'p mut wgpu::RenderPass<'e>);
+
+// GPU
+impl<'p, 'e> DrawRecord<'p, 'e> {
+    /// Writes a draw call to the internal render pass using the given data.
+    ///
+    /// # Arguments
+    /// - `vs`: A [`VertexBuffer`] containing the vertices to draw.
+    #[track_caller]
+    pub fn record_draw(&mut self, vs: &VertexList) {
+        // Attach the vertex & index buffers
+        vs.record_on(self.0);
+
+        // Run the draw call!
+        self.0.draw_indexed(0..vs.len(), 0, 0..1);
+    }
+}

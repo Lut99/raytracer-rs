@@ -17,9 +17,9 @@ use winit::window::Window;
 
 use super::gpu::Texture;
 use crate::gpu::Depth;
-use crate::gpu::world::World;
 use crate::logic::camera_controller::CameraController;
 use crate::math::{Camera, Interval, Vec3};
+use crate::world::World;
 
 
 /***** ERRORS *****/
