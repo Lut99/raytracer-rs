@@ -9,8 +9,6 @@
 use log::debug;
 
 use super::Depth;
-use super::vertex_list::VertexList;
-use crate::spec::materials::LoadedMaterial;
 
 
 /***** LIBRARY *****/

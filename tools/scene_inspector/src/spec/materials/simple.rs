@@ -5,8 +5,6 @@
 //!   Defines simple materials that don't do lighting.
 //
 
-use super::Material;
-
 
 /***** LIBRARY *****/
 #[repr(C)]

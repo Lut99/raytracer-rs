@@ -15,7 +15,7 @@ use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::KeyCode;
 use winit::window::Window;
 
-use super::gpu::Texture;
+// use super::gpu::Texture;
 use crate::gpu::Depth;
 use crate::logic::camera_controller::CameraController;
 use crate::math::{Camera, Interval, Vec3};
@@ -174,9 +174,9 @@ impl State {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
 
-        // Load texture related resources
-        let tex_sampler = Texture::sampler(&device);
-        let tex_bind_layout = Texture::bind_group_layout(&device);
+        // // Load texture related resources
+        // let tex_sampler = Texture::sampler(&device);
+        // let tex_bind_layout = Texture::bind_group_layout(&device);
 
         // Load the depth buffer
         let mut depth_buffer = Depth::new((config.width, config.height));
