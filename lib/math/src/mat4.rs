@@ -3,12 +3,12 @@
 //
 //  Description:
 //!   Implements a 4D matrix, akin to the raytracer's
-//!   [`Vec3`](raytracer::math::Vec3).
+//!   [`Vec3`](super::Vec3).
 //
 
 use std::ops::{Index, IndexMut, Mul, MulAssign};
 
-use math::fty;
+use super::fty;
 
 
 /***** LIBRARY *****/
@@ -71,7 +71,6 @@ impl Index<usize> for Mat4 {
     }
 }
 impl IndexMut<usize> for Mat4 {
-    /// NOTE: Indexes as (y, x)
     #[inline]
     #[track_caller]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {

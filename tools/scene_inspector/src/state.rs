@@ -253,6 +253,10 @@ impl State {
         self.depth_buffer.load_gpu(&self.device);
         self.surface.configure(&self.device, &self.config);
         self.is_surface_configured = true;
+
+        // Also update the camera
+        self.world.cam.aspect = width as fty / height as fty;
+        self.world.cam.sync_gpu(&self.queue);
     }
 
     /// Updates the state.

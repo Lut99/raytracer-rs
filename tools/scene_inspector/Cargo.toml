@@ -22,7 +22,7 @@ winit = "0.30.0"
 wgpu = "30.0.0"
 
 raytracer = { path = "../..", default-features = false }
-math = { path = "../../lib/math", default-features = false, package = "raytracer-math" }
+math = { path = "../../lib/math", default-features = false, features = ["rasterizer"], package = "raytracer-math" }
 
 
 [dev-dependencies]

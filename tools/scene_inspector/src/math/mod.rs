@@ -7,9 +7,7 @@
 
 // Modules
 pub mod camera;
-pub mod mat4;
 
 // (Re-)Exports
 pub use camera::Camera;
-pub use mat4::Mat4;
-pub use math::{Interval, Vec3, fty};
+pub use math::{Interval, Mat4, Vec3, fty};
