@@ -8,19 +8,12 @@
 
 use std::ops::{Index, IndexMut, Mul, MulAssign};
 
-
-/***** TYPE ALIASES *****/
-/// Floating-point type used in the impl.
-#[allow(non_camel_case_types)]
-pub type fty = f64;
-
-
-
+use math::fty;
 
 
 /***** LIBRARY *****/
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Mat4(pub [[f64; 4]; 4]);
+pub struct Mat4(pub [[fty; 4]; 4]);
 
 // Constants
 impl Mat4 {

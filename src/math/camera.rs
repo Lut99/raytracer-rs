@@ -13,24 +13,21 @@
 //!   in a render scene.
 //
 
-use std::f64::consts::PI;
-
 use super::ray::Ray;
-use super::vec3::Vec3;
-use crate::random;
+use super::{PI, Vec3, fty, random};
 
 
 /***** HELPER FUNCTION *****/
 /// Turns degrees into radians, crazy.
 #[inline]
-pub const fn degrees_to_radians(degrees: f64) -> f64 { degrees * PI / 180.0 }
+pub const fn degrees_to_radians(degrees: fty) -> fty { degrees * PI / 180.0 }
 
 /// Samples a random point in a unit disk.
 #[inline]
 pub fn random_in_unit_disk() -> Vec3 {
     // NOTE: Terrible, but hard to do better?
     loop {
-        let vec = Vec3::new(2.0 * random::f64inc() - 1.0, 2.0 * random::f64inc() - 1.0, 0.0);
+        let vec = Vec3::new(2.0 * random::ftyinc() - 1.0, 2.0 * random::ftyinc() - 1.0, 0.0);
         if vec.length2() < 1.0 {
             return vec;
         }
@@ -46,6 +43,7 @@ fn defocus_disk_sample(cam: &Camera) -> Vec3 {
     let p = random_in_unit_disk();
     cam.origin + (p.x * cam.defocus_u) + (p.y * cam.defocus_v)
 }
+
 
 
 
@@ -82,12 +80,12 @@ impl<'c> Iterator for Rays<'c> {
         let y: u64 = r / self.cam.dims.0 as u64;
 
         // Randomly mod the XY-pair if we're sampling
-        let (x, y): (f64, f64) = if self.cam.n_samples > 1 { (x as f64 + random::f64(), y as f64 + random::f64()) } else { (x as f64, y as f64) };
+        let (x, y): (fty, fty) = if self.cam.n_samples > 1 { (x as fty + random::fty(), y as fty + random::fty()) } else { (x as fty, y as fty) };
 
         // Convert the pixel values to logical values
-        let u: f64 = x / (self.cam.dims.0 as f64 - 1.0);
-        let v: f64 = y / (self.cam.dims.1 as f64 - 1.0);
-        let w: f64 = s as f64 / self.cam.n_samples as f64;
+        let u: fty = x / (self.cam.dims.0 as fty - 1.0);
+        let v: fty = y / (self.cam.dims.1 as fty - 1.0);
+        let w: fty = s as fty / self.cam.n_samples as fty;
 
         // Cast the ray
         let ray = self.cam.cast(u, v, w, self.t_us);
@@ -127,7 +125,7 @@ pub struct Camera {
     /// The amount of samples to cast per-pixel.
     n_samples:     u64,
     /// The amount of defocus to use. Set to 0 to disable.
-    defocus_angle: f64,
+    defocus_angle: fty,
     /// The amount of defocus to render in the horizontal direction.
     defocus_u:     Vec3,
     /// The amount of defocus to render in the vertical direction.
@@ -171,9 +169,9 @@ impl Camera {
     pub fn new(
         dims: (u32, u32),
         n_samples: u64,
-        vfov: f64,
-        defocus_angle: f64,
-        mut focus_dist: f64,
+        vfov: fty,
+        defocus_angle: fty,
+        mut focus_dist: fty,
         shutter_time_us: u64,
         lookfrom: Vec3,
         lookat: Vec3,
@@ -188,7 +186,7 @@ impl Camera {
         }
 
         // Compute the viewport dimensions
-        let aspect_ratio: f64 = dims.0 as f64 / dims.1 as f64;
+        let aspect_ratio: fty = dims.0 as fty / dims.1 as fty;
         let theta = degrees_to_radians(vfov);
         let h = (theta / 2.0).tan();
         let viewport_height = 2.0 * h * focus_dist;
@@ -239,12 +237,12 @@ impl Camera {
     /// # Returns
     /// A [`Ray`] casted through the Camera lens.
     #[inline]
-    pub fn cast(&self, u: f64, v: f64, s: f64, t_us: u64) -> Ray {
+    pub fn cast(&self, u: fty, v: fty, s: fty, t_us: u64) -> Ray {
         let ray_origin: Vec3 = if self.defocus_angle <= 0.0 { self.origin } else { defocus_disk_sample(self) };
         Ray::with_time(
             ray_origin,
             self.lower_left + u * self.horizontal + v * self.vertical - ray_origin,
-            t_us + (s * self.shutter_time as f64).round() as u64,
+            t_us + (s * self.shutter_time as fty).round() as u64,
         )
     }
 

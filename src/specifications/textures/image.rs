@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use super::super::Loadable;
 use super::Textured;
 use super::checker::spatial_checker_value;
-use crate::math::{Colour, Vec3};
+use crate::math::{Color, Vec3, fty};
 
 
 /***** LIBRARY *****/
@@ -63,19 +63,19 @@ impl Loadable for Image {
 }
 impl Textured for Image {
     #[inline]
-    fn value(&self, uv: (f64, f64), p: Vec3) -> Colour {
+    fn value(&self, uv: (fty, fty), p: Vec3) -> Color {
         match self {
             Self::Loaded(image) => {
                 // Scale the logical pixel coordinates to concrete coordinates
                 // NOTE: Flip the Y-axis
-                let (x, y): (u32, u32) = ((image.dims().0 as f64 * uv.0).floor() as u32, (image.dims().1 as f64 * (1.0 - uv.1)).floor() as u32);
+                let (x, y): (u32, u32) = ((image.dims().0 as fty * uv.0).floor() as u32, (image.dims().1 as fty * (1.0 - uv.1)).floor() as u32);
 
                 // Now sample that coordinate from ourselves
                 image[(x, y)]
             },
 
-            // Else return the magenta colour pattern we know and love
-            Self::ToLoad { .. } => spatial_checker_value(1.0, Colour::new(1.0, 0.0, 1.0, 1.0), Colour::new(0.0, 0.0, 0.0, 1.0), p),
+            // Else return the magenta color pattern we know and love
+            Self::ToLoad { .. } => spatial_checker_value(1.0, Color::new(1.0, 0.0, 1.0, 1.0), Color::new(0.0, 0.0, 0.0, 1.0), p),
         }
     }
 }

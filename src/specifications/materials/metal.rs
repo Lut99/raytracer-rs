@@ -15,7 +15,7 @@ use super::super::objects::HitData;
 use super::super::scene::Environment;
 use super::diffuse::random3_uniform;
 use super::{ScatterRecord, Scattering};
-use crate::math::{Colour, Ray, Vec3};
+use crate::math::{Color, Ray, Vec3, fty};
 
 
 /***** HELPER FUNCTIONS *****/
@@ -31,13 +31,13 @@ pub fn reflect(vec: Vec3, norm: Vec3) -> Vec3 { vec - 2.0 * vec.dot(norm) * norm
 /// Implements a material that will reflect more linearly.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct Metal {
-    /// The colour of the material.
-    pub colour: Colour,
+    /// The color of the material.
+    pub color: Color,
     /// How much "fuzziness" to apply.
     ///
     /// A value of 0 means perfectly reflecting metal, like a mirror.
     #[serde(default)]
-    pub fuzz:   f64,
+    pub fuzz:  fty,
 }
 impl Loadable for Metal {
     type Error = Infallible;
@@ -57,7 +57,7 @@ impl Scattering for Metal {
         // and then adding it to the end vector.
         let reflected: Vec3 = reflected.unit() + self.fuzz * random3_uniform();
 
-        // Now we can simply return the new ray to bounce and the colour
-        Some(ScatterRecord::from_ray(self.colour, Ray::with_time(record.hit, reflected, ray.time)))
+        // Now we can simply return the new ray to bounce and the color
+        Some(ScatterRecord::from_ray(self.color, Ray::with_time(record.hit, reflected, ray.time)))
     }
 }

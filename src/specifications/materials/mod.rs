@@ -36,14 +36,14 @@ pub use metal::Metal;
 pub use phase_function::Isotropic;
 pub use scatterrecord::*;
 use serde::{Deserialize, Serialize};
-pub use simple::{NormalMap, StaticColour};
+pub use simple::{NormalMap, StaticColor};
 use thiserror::Error;
 
 use super::Loadable;
 use super::objects::HitData;
 use super::objects::pdf::PDF;
 use super::scene::Environment;
-use crate::math::{Colour, Ray, Vec3};
+use crate::math::{Color, Ray, Vec3, fty};
 
 
 /***** HELPER MACROS *****/
@@ -54,12 +54,12 @@ macro_rules! scattering_ptr_impl {
             type PDF = <T as Scattering>::PDF;
 
             #[inline]
-            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> f64 {
+            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> fty {
                 <T as Scattering>::pdf(self, ray, record, env, scattered)
             }
 
             #[inline]
-            fn emitted(&self, rec: &HitData) -> Colour { <T as Scattering>::emitted(self, rec) }
+            fn emitted(&self, rec: &HitData) -> Color { <T as Scattering>::emitted(self, rec) }
 
             #[inline]
             fn scatter(&self, ray: Ray, record: &HitData, env: &Environment) -> Option<ScatterRecord<Self::PDF>> {
@@ -72,12 +72,12 @@ macro_rules! scattering_ptr_impl {
             type PDF = <T as Scattering>::PDF;
 
             #[inline]
-            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> f64 {
+            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> fty {
                 <T as Scattering>::pdf(self, ray, record, env, scattered)
             }
 
             #[inline]
-            fn emitted(&self, rec: &HitData) -> Colour { <T as Scattering>::emitted(self, rec) }
+            fn emitted(&self, rec: &HitData) -> Color { <T as Scattering>::emitted(self, rec) }
 
             #[inline]
             fn scatter(&self, ray: Ray, record: &HitData, env: &Environment) -> Option<ScatterRecord<Self::PDF>> {
@@ -123,22 +123,22 @@ pub trait Scattering {
     /// A weight that correctly weights the result from this ray based on how likely it is that
     /// this ray hits a light.
     #[inline]
-    fn pdf(&self, _ray: Ray, _record: &HitData, _env: &Environment, _scattered: Ray) -> f64 {
+    fn pdf(&self, _ray: Ray, _record: &HitData, _env: &Environment, _scattered: Ray) -> fty {
         /* Standard impl: no weights */
         1.0
     }
 
-    /// Returns the colour of any light emitted by this material.
+    /// Returns the color of any light emitted by this material.
     ///
     /// # Arguments
     /// - `rec`: A [`HitData`] describing the hit of the light.
     ///
     /// # Returns
-    /// A [`Colour`] of the light being emitted. Is black if this emits nothing.
+    /// A [`Color`] of the light being emitted. Is black if this emits nothing.
     #[inline]
-    fn emitted(&self, _rec: &HitData) -> Colour {
+    fn emitted(&self, _rec: &HitData) -> Color {
         /* Standard impl: just black */
-        Colour::BLACK
+        Color::BLACK
     }
 
     /// Bounces (or reflects) a ray from this material.
@@ -151,7 +151,7 @@ pub trait Scattering {
     ///   environment.
     ///
     /// # Returns
-    /// A tuple that represents the bounced [`Ray`], the attenuated colour from this bounce and the
+    /// A tuple that represents the bounced [`Ray`], the attenuated color from this bounce and the
     /// PDF weight based on the scattered ray.
     ///
     /// If [`None`] is returned for the [`Ray`], then no more bounce is necessary.
@@ -167,13 +167,13 @@ impl Scattering for () {
 
     #[inline]
     #[track_caller]
-    fn pdf(&self, _ray: Ray, _record: &HitData, _env: &Environment, _scattered: Ray) -> f64 {
+    fn pdf(&self, _ray: Ray, _record: &HitData, _env: &Environment, _scattered: Ray) -> fty {
         panic!("You called <() as Scattering>::pdf() - this is not implemented")
     }
 
     #[inline]
     #[track_caller]
-    fn emitted(&self, _rec: &HitData) -> Colour { panic!("You called <() as Scattering>::emitted() - this is not implemented") }
+    fn emitted(&self, _rec: &HitData) -> Color { panic!("You called <() as Scattering>::emitted() - this is not implemented") }
 
     #[inline]
     #[track_caller]
@@ -245,7 +245,7 @@ macro_rules! material_impl {
         // Interfaces
         impl PDF for MaterialPDF {
             #[inline]
-            fn value(&self, direct: Ray, env: &Environment) -> f64 {
+            fn value(&self, direct: Ray, env: &Environment) -> fty {
                 match self {
                     $(Self::$mat(p) => p.value(direct, env),)*
                 }
@@ -310,7 +310,7 @@ macro_rules! material_impl {
 
             #[inline]
             #[track_caller]
-            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> f64 {
+            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> fty {
                 match self {
                     $(Self::$mat(m) => m.pdf(ray, record, env, scattered),)*
                     Self::Empty => panic!("Cannot get a PDF of the empty material; please specify one"),
@@ -319,7 +319,7 @@ macro_rules! material_impl {
 
             #[inline]
             #[track_caller]
-            fn emitted(&self, rec: &HitData) -> Colour {
+            fn emitted(&self, rec: &HitData) -> Color {
                 match self {
                     $(Self::$mat(m) => m.emitted(rec),)*
                     Self::Empty => panic!("Cannot emit anything from the empty material; please specify one"),
@@ -357,10 +357,10 @@ material_impl!(
     * LambertianTexture(super::textures::Error),
     /// A material reflecting rays perfectly.
     > Metal,
-    /// A material having colours of the object's normals.
+    /// A material having colors of the object's normals.
     > NormalMap,
     /// A partially refracting material (has some holes in the math that stops is refracting).
     > PartialDielectric,
-    /// A material having a static colour.
-    > StaticColour,
+    /// A material having a static color.
+    > StaticColor,
 );

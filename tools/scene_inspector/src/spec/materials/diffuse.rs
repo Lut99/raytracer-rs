@@ -21,7 +21,7 @@ use super::{LoadedMaterial, Material};
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Diffuse {
-    /// The colour of the diffuse.
+    /// The color of the diffuse.
     pub color: [f32; 4],
 }
 
@@ -75,13 +75,11 @@ impl Material for Diffuse {
 // Conversion
 impl From<rtm::Diffuse> for Diffuse {
     #[inline(always)]
-    fn from(value: rtm::Diffuse) -> Self {
-        Self { color: [value.colour.r as f32, value.colour.g as f32, value.colour.b as f32, value.colour.a as f32] }
-    }
+    fn from(value: rtm::Diffuse) -> Self { Self { color: [value.color.r as f32, value.color.g as f32, value.color.b as f32, value.color.a as f32] } }
 }
 impl From<rtm::Lambertian> for Diffuse {
     #[inline(always)]
     fn from(value: rtm::Lambertian) -> Self {
-        Self { color: [value.colour.r as f32, value.colour.g as f32, value.colour.b as f32, value.colour.a as f32] }
+        Self { color: [value.color.r as f32, value.color.g as f32, value.color.b as f32, value.color.a as f32] }
     }
 }

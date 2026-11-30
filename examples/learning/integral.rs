@@ -8,7 +8,7 @@ fn f(x: f64) -> f64 { x * x }
 fn main() {
     let mut area = 0.0;
     for _ in 0..N {
-        let x: f64 = (B - A) * fastrand::f64() + A;
+        let x: f64 = (B - A) * math::random::fty() + A;
         area += f(x);
     }
     println!("I = {}", (B - A) * (area / N as f64));

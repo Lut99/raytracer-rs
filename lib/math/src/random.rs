@@ -2,26 +2,27 @@
 //    by Lut99
 //
 //  Description:
-//!   Defines random utilities for the raytracer.
+//!   Defines functions for generating random values.
 //
 
-use crate::math::Vec3;
+use super::fty;
+use crate::vec3::Vec3;
 
 
 /***** LIBRARY *****/
 /// Returns a random floating-point number in the range `[0, 1)`.
 ///
 /// # Returns
-/// A random [`f64`] in the range `0..1`.
+/// A random [`fty`] in the range `0..1`.
 #[inline]
-pub fn f64() -> f64 { fastrand::f64() }
+pub fn fty() -> fty { fastrand::f64() }
 
 /// Returns a random floating-point number in the range `[0, 1]`.
 ///
 /// # Returns
-/// A random [`f64`] in the range `0..=1`.
+/// A random [`fty`] in the range `0..=1`.
 #[inline]
-pub fn f64inc() -> f64 { fastrand::f64_inclusive() }
+pub fn ftyinc() -> fty { fastrand::f64_inclusive() }
 
 /// Returns a random floating-point number in the given range.
 ///
@@ -30,15 +31,15 @@ pub fn f64inc() -> f64 { fastrand::f64_inclusive() }
 /// - `max`: The maximum value (exclusive).
 ///
 /// # Returns
-/// A random [`f64`] in the range `[min, max)`.
+/// A random [`fty`] in the range `[min, max)`.
 #[inline]
 #[cfg_attr(debug_assertions, track_caller)]
-pub fn f64int(min: f64, max: f64) -> f64 {
+pub fn ftyint(min: fty, max: fty) -> fty {
     #[cfg(debug_assertions)]
     if min > max {
         panic!("Cannot draw a random number in empty range [{min}, {max})")
     }
-    ((max - min) * f64()) + min
+    ((max - min) * fty()) + min
 }
 
 
@@ -50,12 +51,12 @@ pub fn f64int(min: f64, max: f64) -> f64 {
 /// - `max`: The maximum value (exclusive).
 ///
 /// # Returns
-/// A random [`f64`] in the range `[min, max)`.
+/// A random [`fty`] in the range `[min, max)`.
 #[inline]
 #[cfg_attr(debug_assertions, track_caller)]
 pub fn usizeint(min: usize, max: usize) -> usize {
     #[cfg(debug_assertions)]
-    if min > max {
+    if min >= max {
         panic!("Cannot draw a random number in empty range [{min}, {max})")
     }
     fastrand::usize(min..max)
@@ -69,7 +70,7 @@ impl Vec3 {
     /// # Returns
     /// A random [`Vec3`] with each element in the range `0..1`.
     #[inline]
-    pub fn rand() -> Vec3 { Vec3::new(f64(), f64(), f64()) }
+    pub fn rand() -> Vec3 { Vec3::new(fty(), fty(), fty()) }
 
     /// Returns a random 3D vector with each element the given range.
     ///
@@ -80,5 +81,5 @@ impl Vec3 {
     /// # Returns
     /// A random [`Vec3`] with each element in the range `[min, max)`.
     #[inline]
-    pub fn randint(min: f64, max: f64) -> Vec3 { Vec3::new(f64int(min, max), f64int(min, max), f64int(min, max)) }
+    pub fn randint(min: fty, max: fty) -> Vec3 { Vec3::new(ftyint(min, max), ftyint(min, max), ftyint(min, max)) }
 }

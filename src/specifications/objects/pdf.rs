@@ -17,8 +17,7 @@ use super::super::scene::Environment;
 use crate::math::camera::random_in_unit_disk;
 use crate::math::onb::ONB;
 use crate::math::ray::Ray;
-use crate::math::vec3::Vec3;
-use crate::random;
+use crate::math::{Vec3, fty, random};
 
 
 /***** HELPER MACROS *****/
@@ -26,7 +25,7 @@ macro_rules! pdf_ptr_impl {
     ('a, $ty:ty) => {
         impl<'a, T: PDF> PDF for $ty {
             #[inline]
-            fn value(&self, direct: Ray, env: &Environment) -> f64 { <T as PDF>::value(self, direct, env) }
+            fn value(&self, direct: Ray, env: &Environment) -> fty { <T as PDF>::value(self, direct, env) }
 
             #[inline]
             fn sample(&self, t_us: u64, origin: Vec3) -> Vec3 { <T as PDF>::sample(self, t_us, origin) }
@@ -36,7 +35,7 @@ macro_rules! pdf_ptr_impl {
     ($ty:ty) => {
         impl<T: PDF> PDF for $ty {
             #[inline]
-            fn value(&self, direct: Ray, env: &Environment) -> f64 { <T as PDF>::value(self, direct, env) }
+            fn value(&self, direct: Ray, env: &Environment) -> fty { <T as PDF>::value(self, direct, env) }
 
             #[inline]
             fn sample(&self, t_us: u64, origin: Vec3) -> Vec3 { <T as PDF>::sample(self, t_us, origin) }
@@ -58,8 +57,8 @@ pub trait PDF {
     /// - `env`: An [`Environment`] that is used to do general scene information.
     ///
     /// # Returns
-    /// A [`f64`] representing the probability of a ray landing on this direction.
-    fn value(&self, direct: Ray, env: &Environment) -> f64;
+    /// A [`fty`] representing the probability of a ray landing on this direction.
+    fn value(&self, direct: Ray, env: &Environment) -> fty;
 
     /// Generates a random vector in a direction weighted by this PDF.
     ///
@@ -77,7 +76,7 @@ pub trait PDF {
 // Std impls
 impl PDF for Infallible {
     #[inline]
-    fn value(&self, _direct: Ray, _env: &Environment) -> f64 { unreachable!() }
+    fn value(&self, _direct: Ray, _env: &Environment) -> fty { unreachable!() }
 
     #[inline]
     fn sample(&self, _t_us: u64, _origin: Vec3) -> Vec3 { unreachable!() }
@@ -110,7 +109,7 @@ pub struct UnitPDF;
 // Interfaces
 impl PDF for UnitPDF {
     #[inline]
-    fn value(&self, _direct: Ray, _env: &Environment) -> f64 { 1.0 / (4.0 * PI) }
+    fn value(&self, _direct: Ray, _env: &Environment) -> fty { 1.0 / (4.0 * PI) }
 
     #[inline]
     fn sample(&self, _t_us: u64, _origin: Vec3) -> Vec3 { random_in_unit_disk() }
@@ -128,9 +127,9 @@ pub struct CosinePDF {
 // Interfaces
 impl PDF for CosinePDF {
     #[inline]
-    fn value(&self, direct: Ray, _env: &Environment) -> f64 {
+    fn value(&self, direct: Ray, _env: &Environment) -> fty {
         let cosine_theta = direct.direct.unit().dot(self.onb.w);
-        f64::max(0.0, cosine_theta / PI)
+        fty::max(0.0, cosine_theta / PI)
     }
 
     #[inline]
@@ -149,11 +148,11 @@ pub struct LightPDF<I> {
 // Interfaces
 impl<I: Clone + ExactSizeIterator + Iterator<Item = impl PDF>> PDF for LightPDF<I> {
     #[inline]
-    fn value(&self, direct: Ray, env: &Environment) -> f64 {
+    fn value(&self, direct: Ray, env: &Environment) -> fty {
         // Weight all of the objects equally
         let iter = self.objs.clone();
-        let weight: f64 = 1.0 / iter.len() as f64;
-        iter.map(|p| weight * p.value(direct, env)).sum::<f64>()
+        let weight: fty = 1.0 / iter.len() as fty;
+        iter.map(|p| weight * p.value(direct, env)).sum::<fty>()
     }
 
     #[inline]
@@ -179,10 +178,10 @@ pub struct MixturePDF<P1, P2> {
 // Interface
 impl<P1: PDF, P2: PDF> PDF for MixturePDF<P1, P2> {
     #[inline]
-    fn value(&self, direct: Ray, env: &Environment) -> f64 { 0.5 * self.p1.value(direct, env) + 0.5 * self.p2.value(direct, env) }
+    fn value(&self, direct: Ray, env: &Environment) -> fty { 0.5 * self.p1.value(direct, env) + 0.5 * self.p2.value(direct, env) }
 
     #[inline]
     fn sample(&self, t_us: u64, origin: Vec3) -> Vec3 {
-        if fastrand::f64() < 0.5 { self.p1.sample(t_us, origin) } else { self.p2.sample(t_us, origin) }
+        if random::fty() < 0.5 { self.p1.sample(t_us, origin) } else { self.p2.sample(t_us, origin) }
     }
 }

@@ -6,7 +6,7 @@
 //!   same way a [`HitRecord`](super::super::objects::HitRecord) does.
 //
 
-use crate::math::{Colour, Ray};
+use crate::math::{Color, Ray};
 
 
 /***** AUXILLARY *****/
@@ -46,8 +46,8 @@ impl<P> RayOrPDF<P> {
 /// Defines the answer to a scattering run.
 #[derive(Clone, Copy, Debug)]
 pub struct ScatterRecord<P> {
-    /// The colour the object "sticks" to the ray.
-    pub attenuation: Colour,
+    /// The color the object "sticks" to the ray.
+    pub attenuation: Color,
     /// The PDF to sample with OR the Ray that is emitted if not sampled.
     pub ray_or_pdf:  RayOrPDF<P>,
 }
@@ -57,24 +57,24 @@ impl<P> ScatterRecord<P> {
     /// Creates a new ScatterRecord that scatters with a ray (no sampling).
     ///
     /// # Arguments
-    /// - `attenuation`: The [`Colour`] to stick to the resulting ray.
+    /// - `attenuation`: The [`Color`] to stick to the resulting ray.
     /// - `ray`: The [`Ray`] that has scattered off.
     ///
     /// # Returns
     /// A new ScatterRecord with [`ScatterRecord::ray_or_pdf`] set to [`RayOrPDF::Ray`].
     #[inline]
-    pub const fn from_ray(attenuation: Colour, ray: Ray) -> Self { Self { attenuation, ray_or_pdf: RayOrPDF::Ray(ray) } }
+    pub const fn from_ray(attenuation: Color, ray: Ray) -> Self { Self { attenuation, ray_or_pdf: RayOrPDF::Ray(ray) } }
 
     /// Creates a new ScatterRecord that won't scatter but defers it to a PDF.
     ///
     /// # Arguments
-    /// - `attenuation`: The [`Colour`] to stick to the resulting ray.
+    /// - `attenuation`: The [`Color`] to stick to the resulting ray.
     /// - `pdf`: The `P`DF to sample from.
     ///
     /// # Returns
     /// A new ScatterRecord with [`ScatterRecord::ray_or_pdf`] set to [`RayOrPDF::PDF`].
     #[inline]
-    pub const fn from_pdf(attenuation: Colour, pdf: P) -> Self { Self { attenuation, ray_or_pdf: RayOrPDF::PDF(pdf) } }
+    pub const fn from_pdf(attenuation: Color, pdf: P) -> Self { Self { attenuation, ray_or_pdf: RayOrPDF::PDF(pdf) } }
 }
 
 // RayOrPDF

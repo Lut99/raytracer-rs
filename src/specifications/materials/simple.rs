@@ -21,27 +21,27 @@ use serde::{Deserialize, Serialize};
 use super::super::Loadable;
 use super::super::objects::HitData;
 use super::Scattering;
-use crate::math::Colour;
+use crate::math::Color;
 
 
 /***** LIBRARY *****/
-/// Implements a non-bouncing, static-colour material.
+/// Implements a non-bouncing, static-color material.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-pub struct StaticColour {
-    /// The colour to show.
-    pub colour: Colour,
+pub struct StaticColor {
+    /// The color to show.
+    pub color: Color,
 }
-impl Loadable for StaticColour {
+impl Loadable for StaticColor {
     type Error = Infallible;
 
     #[inline]
     fn load(&mut self, _dir: &Path) -> Result<(), Self::Error> { Ok(()) }
 }
-impl Scattering for StaticColour {
+impl Scattering for StaticColor {
     type PDF = Infallible;
 
     #[inline]
-    fn emitted(&self, _rec: &HitData) -> Colour { self.colour }
+    fn emitted(&self, _rec: &HitData) -> Color { self.color }
 }
 
 
@@ -59,5 +59,5 @@ impl Scattering for NormalMap {
     type PDF = Infallible;
 
     #[inline]
-    fn emitted(&self, rec: &HitData) -> Colour { 0.5 * Colour::new(rec.normal.x + 1.0, rec.normal.y + 1.0, rec.normal.z + 1.0, 2.0) }
+    fn emitted(&self, rec: &HitData) -> Color { 0.5 * Color::new(rec.normal.x + 1.0, rec.normal.y + 1.0, rec.normal.z + 1.0, 2.0) }
 }

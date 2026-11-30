@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::objects::JsonObject;
 use crate::common::file::{impl_toml_from_path, impl_toml_from_string, impl_toml_to_path, impl_toml_to_string};
-use crate::math::{Camera, Colour, Vec3};
+use crate::math::{Camera, Color, Vec3, fty};
 
 
 /***** HELPER MACROS *****/
@@ -44,7 +44,7 @@ macro_rules! default_value_impl {
 /***** HELPER FUNCTIONS *****/
 default_value_impl! {
     /// Returns the default refraction index of the world.
-    environment_air_refraction_index -> f64 { 1.0 }
+    environment_air_refraction_index -> fty { 1.0 }
     /// Returns the default background of the world.
     environment_background -> Background { Background::IlluminatedSky }
 
@@ -59,11 +59,11 @@ default_value_impl! {
         unsafe { NonZeroU64::new_unchecked(100) }
     }
     /// Returns the default vertical field-of-view (FOV) for a [`CameraInfo`].
-    camera_info_vfov -> f64 { 90.0 }
+    camera_info_vfov -> fty { 90.0 }
     /// Returns the default defocus angle for a [`CameraInfo`].
-    camera_info_defocus_angle -> f64 { 0.0 }
+    camera_info_defocus_angle -> fty { 0.0 }
     /// Returns the default focal point distance for a [`CameraInfo`].
-    camera_info_focus_dist -> f64 { 0.0 }
+    camera_info_focus_dist -> fty { 0.0 }
     /// Returns the default shutter time for a [`CameraInfo`].
     camera_info_shutter_time -> NonZeroU64 {
         // SAFETY: This works because the value is not 0.
@@ -83,7 +83,7 @@ fn is_default<T: Default + PartialEq>(obj: &T) -> bool { obj == &T::default() }
 pub struct Environment {
     /// The refraction index of the outer world.
     #[serde(default = "default_environment_air_refraction_index", skip_serializing_if = "is_default_environment_air_refraction_index")]
-    pub air_refraction_index: f64,
+    pub air_refraction_index: fty,
     /// The background.
     #[serde(default = "default_environment_background", skip_serializing_if = "is_default_environment_background")]
     pub background: Background,
@@ -101,7 +101,7 @@ impl Default for Environment {
 #[serde(tag = "type")]
 pub enum Background {
     /// A custom color.
-    Colour(Colour),
+    Color(Color),
     /// The default illuminated skybox from the beginning of the book.
     IlluminatedSky,
     /// It's a solid black background, like the night sky.
@@ -139,13 +139,13 @@ pub struct CameraInfo {
     pub n_samples: NonZeroU64,
     /// The vertical field-of-view of the camera.
     #[serde(default = "default_camera_info_vfov", skip_serializing_if = "is_default_camera_info_vfov")]
-    pub vfov: f64,
+    pub vfov: fty,
     /// The vertical field-of-view of the camera.
     #[serde(default = "default_camera_info_defocus_angle", skip_serializing_if = "is_default_camera_info_defocus_angle")]
-    pub defocus_angle: f64,
+    pub defocus_angle: fty,
     /// The vertical field-of-view of the camera.
     #[serde(default = "default_camera_info_focus_dist", skip_serializing_if = "is_default_camera_info_focus_dist")]
-    pub focus_dist: f64,
+    pub focus_dist: fty,
     /// The shutter time, in microseconds, of the camera.
     ///
     /// Use `1` to disable it (instant shutter).
@@ -218,7 +218,6 @@ impl SceneFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::math::Colour;
     use crate::specifications::materials::{Diffuse, Material, NormalMap};
     use crate::specifications::objects::{DynObject, Object, Sphere};
 
@@ -267,7 +266,7 @@ mod tests {
                 environment: Environment::default(),
                 objects:     vec![JsonObject::Object(Object {
                     obj: DynObject::Sphere(Sphere { center: [0.0, 0.0, 0.0].into(), radius: 1.0 }),
-                    mat: Material::Diffuse(Diffuse { colour: Colour::new(1.0, 1.0, 1.0, 1.0) }),
+                    mat: Material::Diffuse(Diffuse { color: Color::new(1.0, 1.0, 1.0, 1.0) }),
                     volumized: None,
                     transforms: Vec::new(),
                 })],
@@ -286,7 +285,7 @@ mod tests {
         "radius": 1.0,
         "material": {
           "Diffuse": {
-            "colour": [
+            "color": [
               1.0,
               1.0,
               1.0,

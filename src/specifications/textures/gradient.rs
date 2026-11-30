@@ -12,17 +12,17 @@ use serde::{Deserialize, Serialize};
 
 use super::super::Loadable;
 use super::Textured;
-use crate::math::{Colour, Vec3};
+use crate::math::{Color, Vec3, fty};
 
 
 /***** LIBRARY *****/
-/// A gradient that goes from one colour to the other.
+/// A gradient that goes from one color to the other.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Gradient {
-    /// The one colour.
-    pub colour1: Colour,
-    /// The other colour.
-    pub colour2: Colour,
+    /// The one color.
+    pub color1: Color,
+    /// The other color.
+    pub color2: Color,
 }
 
 // Interfaces
@@ -34,9 +34,9 @@ impl Loadable for Gradient {
 }
 impl Textured for Gradient {
     #[inline]
-    fn value(&self, uv: (f64, f64), _p: Vec3) -> Colour {
+    fn value(&self, uv: (fty, fty), _p: Vec3) -> Color {
         // Compute the average gradient
-        let f: f64 = 0.5 * (uv.0 + uv.1);
-        (1.0 - f) * self.colour1 + f * self.colour2
+        let f: fty = 0.5 * (uv.0 + uv.1);
+        (1.0 - f) * self.color1 + f * self.color2
     }
 }

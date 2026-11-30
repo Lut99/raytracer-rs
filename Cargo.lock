@@ -2297,7 +2297,6 @@ dependencies = [
  "clap",
  "console 0.16.4",
  "error-trace",
- "fastrand",
  "humanlog 0.2.0 (git+https://github.com/Lut99/humanlog-rs?tag=v0.2.0)",
  "image",
  "indicatif",
@@ -2306,6 +2305,7 @@ dependencies = [
  "obj",
  "parking_lot",
  "paste",
+ "raytracer-math",
  "serde",
  "serde_json",
  "thiserror 2.0.20",
@@ -2355,6 +2355,15 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.20",
+]
+
+[[package]]
+name = "raytracer-math"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "image",
+ "serde",
 ]
 
 [[package]]
@@ -2472,6 +2481,7 @@ dependencies = [
  "paste",
  "pollster",
  "raytracer 0.3.0",
+ "raytracer-math",
  "thiserror 2.0.20",
  "wgpu",
  "winit",

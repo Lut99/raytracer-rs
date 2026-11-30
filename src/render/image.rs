@@ -26,7 +26,7 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::math::colour::Colour;
+use crate::math::{Color, fty};
 
 
 /***** ERRORS *****/
@@ -74,7 +74,7 @@ pub enum Error {
 #[derive(Clone, Debug)]
 pub struct Image {
     /// The actual image data.
-    pixels: Vec<Colour>,
+    pixels: Vec<Color>,
     /// The dimensions of the image.
     dims:   (u32, u32),
 }
@@ -92,7 +92,7 @@ impl Image {
     pub fn new(dims: (impl Into<u32>, impl Into<u32>)) -> Self {
         let width: u32 = dims.0.into();
         let height: u32 = dims.1.into();
-        Self { pixels: vec![Colour::zeroes(); (width * height) as usize], dims: (width, height) }
+        Self { pixels: vec![Color::zeroes(); (width * height) as usize], dims: (width, height) }
     }
 
     /// Loads the image from a set of encoded bytes with the [`image`]-library.
@@ -115,7 +115,7 @@ impl Image {
         let mut pixels = Vec::with_capacity((dims.0 * dims.1) as usize);
         for (_, _, pixel) in image.pixels() {
             let rgba = pixel.to_rgba();
-            pixels.push(Colour::new(rgba[0] as f64 / 255.0, rgba[1] as f64 / 255.0, rgba[2] as f64 / 255.0, rgba[3] as f64 / 255.0));
+            pixels.push(Color::new(rgba[0] as fty / 255.0, rgba[1] as fty / 255.0, rgba[2] as fty / 255.0, rgba[3] as fty / 255.0));
         }
         Ok(Self { pixels, dims })
     }
@@ -187,13 +187,13 @@ impl Image {
     /// - `i`: The index to set.
     ///
     /// # Returns
-    /// A reference to the [`Colour`] on that location.
+    /// A reference to the [`Color`] on that location.
     ///
     /// # Panics
     /// This function panics if `i` is out-of-bounds.
     #[inline]
     #[track_caller]
-    pub fn at(&self, i: usize) -> &Colour {
+    pub fn at(&self, i: usize) -> &Color {
         let pixels_len: usize = self.pixels.len();
         if let Some(pixel) = self.pixels.get(i) { pixel } else { panic!("Index {i} is out-of-bounds for image of {pixels_len} pixels") }
     }
@@ -206,13 +206,13 @@ impl Image {
     /// - `i`: The index to set.
     ///
     /// # Returns
-    /// A mutable reference to the [`Colour`] on that location.
+    /// A mutable reference to the [`Color`] on that location.
     ///
     /// # Panics
     /// This function panics if `i` is out-of-bounds.
     #[inline]
     #[track_caller]
-    pub fn at_mut(&mut self, i: usize) -> &mut Colour {
+    pub fn at_mut(&mut self, i: usize) -> &mut Color {
         let pixels_len: usize = self.pixels.len();
         if let Some(pixel) = self.pixels.get_mut(i) { pixel } else { panic!("Index {i} is out-of-bounds for image of {pixels_len} pixels") }
     }
@@ -311,7 +311,7 @@ impl Image {
 
 // Ops
 impl Index<u32> for Image {
-    type Output = [Colour];
+    type Output = [Color];
 
     #[inline]
     fn index(&self, index: u32) -> &Self::Output {
@@ -335,7 +335,7 @@ impl IndexMut<u32> for Image {
     }
 }
 impl Index<(u32, u32)> for Image {
-    type Output = Colour;
+    type Output = Color;
 
     #[inline]
     fn index(&self, index: (u32, u32)) -> &Self::Output {
@@ -362,7 +362,7 @@ impl IndexMut<(u32, u32)> for Image {
 }
 
 impl Index<usize> for Image {
-    type Output = [Colour];
+    type Output = [Color];
 
     #[inline]
     fn index(&self, index: usize) -> &Self::Output {
@@ -386,7 +386,7 @@ impl IndexMut<usize> for Image {
     }
 }
 impl Index<(usize, usize)> for Image {
-    type Output = Colour;
+    type Output = Color;
 
     #[inline]
     fn index(&self, index: (usize, usize)) -> &Self::Output {
@@ -463,31 +463,31 @@ impl<'de> Deserialize<'de> for Image {
 
 // Iteration
 impl Image {
-    /// Returns a read-only iterator over all [`Colour`]s in this Image.
+    /// Returns a read-only iterator over all [`Color`]s in this Image.
     #[inline]
-    pub fn iter(&self) -> std::slice::Iter<'_, Colour> { self.into_iter() }
+    pub fn iter(&self) -> std::slice::Iter<'_, Color> { self.into_iter() }
 
-    /// Returns a mutating iterator over all [`Colour`]s in this Image.
+    /// Returns a mutating iterator over all [`Color`]s in this Image.
     #[inline]
-    pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, Colour> { self.into_iter() }
+    pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, Color> { self.into_iter() }
 }
 impl<'a> IntoIterator for &'a Image {
-    type Item = &'a Colour;
-    type IntoIter = std::slice::Iter<'a, Colour>;
+    type Item = &'a Color;
+    type IntoIter = std::slice::Iter<'a, Color>;
 
     #[inline]
     fn into_iter(self) -> Self::IntoIter { self.pixels.iter() }
 }
 impl<'a> IntoIterator for &'a mut Image {
-    type Item = &'a mut Colour;
-    type IntoIter = std::slice::IterMut<'a, Colour>;
+    type Item = &'a mut Color;
+    type IntoIter = std::slice::IterMut<'a, Color>;
 
     #[inline]
     fn into_iter(self) -> Self::IntoIter { self.pixels.iter_mut() }
 }
 impl IntoIterator for Image {
-    type Item = Colour;
-    type IntoIter = std::vec::IntoIter<Colour>;
+    type Item = Color;
+    type IntoIter = std::vec::IntoIter<Color>;
 
     #[inline]
     fn into_iter(self) -> Self::IntoIter { self.pixels.into_iter() }

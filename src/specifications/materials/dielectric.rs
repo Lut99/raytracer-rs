@@ -16,14 +16,13 @@ use super::super::objects::HitData;
 use super::super::scene::Environment;
 use super::metal::reflect;
 use super::{ScatterRecord, Scattering};
-use crate::math::{Colour, Ray, Vec3};
-use crate::random;
+use crate::math::{Color, Ray, Vec3, fty, random};
 
 
 /***** HELPER FUNCTIONS *****/
-/// Default [`Colour`] for [`PartialDielectric`] materials.
+/// Default [`Color`] for [`PartialDielectric`] materials.
 #[inline]
-pub const fn default_dielectric_colour() -> Colour { Colour { r: 1.0, g: 1.0, b: 1.0, a: 1.0 } }
+pub const fn default_dielectric_color() -> Color { Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 } }
 
 
 
@@ -38,7 +37,7 @@ pub const fn default_dielectric_colour() -> Colour { Colour { r: 1.0, g: 1.0, b:
 ///
 /// # Returns
 /// A refracted ray.
-pub fn refract(vec: Vec3, normal: Vec3, cos_theta: f64, eta_over_eta_prime: f64) -> Vec3 {
+pub fn refract(vec: Vec3, normal: Vec3, cos_theta: fty, eta_over_eta_prime: fty) -> Vec3 {
     // Implements the following formulas to compute the part of the outgoing ray `perp`endicular to
     // the object and `parallel` to the object:
     //   ray_out_perp = refr_index1/refr_index2(vec + vec.length() * cos_theta * normal)
@@ -58,9 +57,9 @@ pub fn refract(vec: Vec3, normal: Vec3, cos_theta: f64, eta_over_eta_prime: f64)
 
 /// Uses Christophe Slick's refraction approximation solution to have glass look like a mirror
 /// under the right angles.
-pub fn reflectance(cosine: f64, refraction_index: f64) -> f64 {
-    let r0: f64 = (1.0 - refraction_index) / (1.0 + refraction_index);
-    let r02: f64 = r0 * r0;
+pub fn reflectance(cosine: fty, refraction_index: fty) -> fty {
+    let r0: fty = (1.0 - refraction_index) / (1.0 + refraction_index);
+    let r02: fty = r0 * r0;
     // NOTE: Maybe `powf`?
     return r02 + (1.0 - r02) * (1.0 - cosine).powi(5);
 }
@@ -76,12 +75,12 @@ pub struct PartialDielectric {
     /// The refraction index.
     ///
     /// For air, this is 1.000293. For glass, it tends to be 1.5-1.7, and diamond is about 2.4.
-    pub refraction_index: f64,
-    /// The colour of the glass-like object.
+    pub refraction_index: fty,
+    /// The color of the glass-like object.
     ///
     /// By default, this is white, since it doesn't attenuate anything.
-    #[serde(default = "default_dielectric_colour")]
-    pub colour: Colour,
+    #[serde(default = "default_dielectric_color")]
+    pub color: Color,
 }
 impl Loadable for PartialDielectric {
     type Error = Infallible;
@@ -95,7 +94,7 @@ impl Scattering for PartialDielectric {
     #[inline]
     fn scatter(&self, ray: Ray, record: &HitData, env: &Environment) -> Option<ScatterRecord<Self::PDF>> {
         // NOTE: We are always assuming we are refracting against air here
-        let eta_over_eta_prime: f64 =
+        let eta_over_eta_prime: fty =
             if record.front_face { env.air_refraction_index / self.refraction_index } else { self.refraction_index / env.air_refraction_index };
 
         // Compute the refraction
@@ -107,7 +106,7 @@ impl Scattering for PartialDielectric {
         let refracted: Vec3 = refract(unit_direction, record.normal, cos_theta, eta_over_eta_prime);
 
         // Then bounce the ray
-        Some(ScatterRecord::from_ray(self.colour, Ray::new(record.hit, refracted)))
+        Some(ScatterRecord::from_ray(self.color, Ray::new(record.hit, refracted)))
     }
 }
 
@@ -121,12 +120,12 @@ pub struct Dielectric {
     /// The refraction index.
     ///
     /// For air, this is 1.000293. For glass, it tends to be 1.5-1.7, and diamond is about 2.4.
-    pub refraction_index: f64,
-    /// The colour of the glass-like object.
+    pub refraction_index: fty,
+    /// The color of the glass-like object.
     ///
     /// By default, this is white, since it doesn't attenuate anything.
-    #[serde(default = "default_dielectric_colour")]
-    pub colour: Colour,
+    #[serde(default = "default_dielectric_color")]
+    pub color: Color,
 }
 impl Loadable for Dielectric {
     type Error = Infallible;
@@ -140,7 +139,7 @@ impl Scattering for Dielectric {
     #[inline]
     fn scatter(&self, ray: Ray, record: &HitData, env: &Environment) -> Option<ScatterRecord<Self::PDF>> {
         // NOTE: We are always assuming we are refracting against air here
-        let eta_over_eta_prime: f64 =
+        let eta_over_eta_prime: fty =
             if record.front_face { env.air_refraction_index / self.refraction_index } else { self.refraction_index / env.air_refraction_index };
 
         // Determine if we can refract
@@ -153,13 +152,13 @@ impl Scattering for Dielectric {
         let cannot_refract: bool = eta_over_eta_prime * sin_theta > 1.0;
 
         // Compute the refraction
-        let out: Vec3 = if cannot_refract || reflectance(cos_theta, eta_over_eta_prime) > random::f64() {
+        let out: Vec3 = if cannot_refract || reflectance(cos_theta, eta_over_eta_prime) > random::fty() {
             reflect(unit_direction, record.normal)
         } else {
             refract(unit_direction, record.normal, cos_theta, eta_over_eta_prime)
         };
 
         // Then bounce the ray
-        Some(ScatterRecord::from_ray(self.colour, Ray::new(record.hit, out)))
+        Some(ScatterRecord::from_ray(self.color, Ray::new(record.hit, out)))
     }
 }

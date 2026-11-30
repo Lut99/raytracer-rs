@@ -27,11 +27,11 @@ use serde::{Deserialize, Serialize};
 
 use super::super::RayRenderer;
 use super::super::image::Image;
-use super::cpu::ray_colour;
+use super::cpu::ray_color;
 use crate::common::file::{impl_toml_from_path, impl_toml_from_string, impl_toml_to_path, impl_toml_to_string};
 use crate::hitlist::HitList;
 use crate::math::camera::Rays;
-use crate::math::{Camera, Colour, Ray};
+use crate::math::{Camera, Color, Ray, fty};
 use crate::specifications::scene::Environment;
 
 
@@ -201,11 +201,11 @@ impl RayRenderer for MultiThreadRenderer {
 
                             // Iterate over the allocated rays to compute them
                             for (_, x, y, ray) in buf.drain(..) {
-                                // Compute the colour of the Ray
-                                let colour: Colour = ray_colour(ray, world, self.max_depth, env);
+                                // Compute the color of the Ray
+                                let color: Color = ray_color(ray, world, self.max_depth, env);
 
-                                // Add the colour to the image.
-                                image[(x, y)] += colour;
+                                // Add the color to the image.
+                                image[(x, y)] += color;
 
                                 // Done this ray
                                 count += 1;
@@ -229,25 +229,25 @@ impl RayRenderer for MultiThreadRenderer {
             }
             let mut res: Image = res.expect("No thread completed computation");
 
-            // Fix the colours in the resulting image
-            let scale: f64 = 1.0 / cam.n_samples() as f64;
-            for colour in res.iter_mut() {
+            // Fix the colors in the resulting image
+            let scale: fty = 1.0 / cam.n_samples() as fty;
+            for color in res.iter_mut() {
                 // NaN catchall
-                colour.prune_nans();
+                color.prune_nans();
 
-                // Scale the colours appropriately
-                *colour *= scale;
+                // Scale the colors appropriately
+                *color *= scale;
                 if self.gamma_correction {
-                    *colour = colour.gamma();
+                    *color = color.gamma();
                 }
-                *colour = colour.opaque().clamp();
+                *color = color.opaque().clamp();
             }
 
             // Complete the progress bar
             if let Some(prgs) = &queue.lock().1 {
                 prgs.1.finish_with_message(format!(
                     "Done (averaged {:.2} rays/s)",
-                    (dims.0 as u64 * dims.1 as u64 * cam.n_samples()) as f64 / start.elapsed().as_secs() as f64
+                    (dims.0 as u64 * dims.1 as u64 * cam.n_samples()) as fty / start.elapsed().as_secs() as fty
                 ));
             }
 

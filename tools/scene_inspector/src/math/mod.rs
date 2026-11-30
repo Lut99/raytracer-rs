@@ -12,5 +12,4 @@ pub mod mat4;
 // (Re-)Exports
 pub use camera::Camera;
 pub use mat4::Mat4;
-pub use raytracer::math::aabb::Interval;
-pub use raytracer::math::{Vec3, vec3};
+pub use math::{Interval, Vec3, fty};

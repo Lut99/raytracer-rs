@@ -49,7 +49,7 @@ use super::materials::{Material, ScatterRecord, Scattering};
 use super::scene::Environment;
 use super::transforms::{RotateX, RotateY, RotateZ, Transform, Transforming as _, Translate};
 use super::volumes::{Volume, Volumizing as _};
-use crate::math::{AABB, Colour, Ray, Vec3};
+use crate::math::{AABB, Color, Ray, Vec3, fty};
 
 
 /***** MACRO RULES *****/
@@ -72,7 +72,7 @@ macro_rules! hittable_ptr_impl {
     ('a, $ty:ty) => {
         impl<'a, T: Hittable> Hittable for $ty {
             #[inline]
-            fn hit(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitData> {
+            fn hit(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitData> {
                 <T as Hittable>::hit(self, ray, t_min, t_max, env)
             }
         }
@@ -80,7 +80,7 @@ macro_rules! hittable_ptr_impl {
     ($ty:ty) => {
         impl<T: Hittable> Hittable for $ty {
             #[inline]
-            fn hit(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitData> {
+            fn hit(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitData> {
                 <T as Hittable>::hit(self, ray, t_min, t_max, env)
             }
         }
@@ -165,7 +165,7 @@ pub trait Hittable: BoundingBoxable {
     ///
     /// # Returns
     /// A new [`HitData`] struct, which collects relevant information of this hit, or else [`None`] if the ray does not hit.
-    fn hit(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitData>;
+    fn hit(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitData>;
 }
 
 // Pointer-like impls
@@ -198,7 +198,7 @@ pub enum MaterialOrVolumePDF<P1, P2> {
 // Interfaces
 impl<P1: PDF, P2: PDF> PDF for MaterialOrVolumePDF<P1, P2> {
     #[inline]
-    fn value(&self, direct: Ray, env: &Environment) -> f64 {
+    fn value(&self, direct: Ray, env: &Environment) -> fty {
         match self {
             Self::Material(m) => m.value(direct, env),
             Self::Volume(v) => v.value(direct, env),
@@ -228,7 +228,7 @@ impl<M: Scattering, V: Scattering> Scattering for MaterialOrVolume<M, V> {
     type PDF = MaterialOrVolumePDF<M::PDF, V::PDF>;
 
     #[inline]
-    fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> f64 {
+    fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> fty {
         match self {
             Self::Material(m) => m.pdf(ray, record, env, scattered),
             Self::Volume(v) => v.pdf(ray, record, env, scattered),
@@ -236,7 +236,7 @@ impl<M: Scattering, V: Scattering> Scattering for MaterialOrVolume<M, V> {
     }
 
     #[inline]
-    fn emitted(&self, rec: &HitData) -> Colour {
+    fn emitted(&self, rec: &HitData) -> Color {
         match self {
             Self::Material(m) => m.emitted(rec),
             Self::Volume(v) => v.emitted(rec),
@@ -402,7 +402,7 @@ impl<T: BoundingBoxable, M> BoundingBoxable for Object<T, M> {
 }
 impl<T: PDF, M> PDF for Object<T, M> {
     #[inline]
-    fn value(&self, mut direct: Ray, env: &Environment) -> f64 {
+    fn value(&self, mut direct: Ray, env: &Environment) -> fty {
         // Transform the ray accordingly, first
         for trans in self.transforms.iter().rev() {
             direct = trans.transform_ray_obj(direct);
@@ -432,7 +432,7 @@ impl<T: PDF, M> PDF for Object<T, M> {
 }
 impl<T: Hittable, M> Hittable for Object<T, M> {
     #[inline]
-    fn hit(&self, mut ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitData> {
+    fn hit(&self, mut ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitData> {
         // First, transform the ray on the way there...
         for trans in self.transforms.iter().rev() {
             ray = trans.transform_ray_obj(ray);
@@ -442,16 +442,16 @@ impl<T: Hittable, M> Hittable for Object<T, M> {
         let mut rec: HitData = if let Some(volume) = &self.volumized {
             // Compute both hits - one on the front of the object, one on the back. And they must
             // both hit!
-            let mut rec1: HitData = self.obj.hit(ray, -f64::INFINITY, f64::INFINITY, env)?;
-            let mut rec2: HitData = self.obj.hit(ray, rec1.t + 0.0001, f64::INFINITY, env)?;
+            let mut rec1: HitData = self.obj.hit(ray, -fty::INFINITY, fty::INFINITY, env)?;
+            let mut rec2: HitData = self.obj.hit(ray, rec1.t + 0.0001, fty::INFINITY, env)?;
 
             // Bound the record's t's by the given ones and quit if it's too close
-            rec1.t = f64::max(rec1.t, t_min);
-            rec2.t = f64::min(rec2.t, t_max);
+            rec1.t = fty::max(rec1.t, t_min);
+            rec2.t = fty::min(rec2.t, t_max);
             if rec1.t >= rec2.t {
                 return None;
             }
-            rec1.t = f64::max(rec1.t, 0.0);
+            rec1.t = fty::max(rec1.t, 0.0);
 
             // Then run the volume function to turn that ray into a final hit
             volume.volumize(ray, rec1.t, rec2.t)?
@@ -480,7 +480,7 @@ impl<T: Hittable, M: Scattering> Object<T, M> {
     /// # Returns
     /// A new [`HitRecord`] struct, which collects relevant information of this hit, or else [`None`] if the ray does not hit.
     #[inline]
-    pub fn hit_full(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitRecord<MaterialOrVolume<&'_ M, &'_ Volume>>> {
+    pub fn hit_full(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitRecord<MaterialOrVolume<&'_ M, &'_ Volume>>> {
         self.hit(ray, t_min, t_max, env).map(|data| {
             // Either get the object's original material, or override it with the volume's
             if let Some(volume) = &self.volumized {
@@ -536,7 +536,7 @@ macro_rules! dyn_object_impl {
         }
         impl PDF for DynObject {
             #[inline]
-            fn value(&self, direct: Ray, env: &Environment) -> f64 {
+            fn value(&self, direct: Ray, env: &Environment) -> fty {
                 match self {
                     $(Self::$obj(o) => o.value(direct, env),)*
                 }
@@ -551,7 +551,7 @@ macro_rules! dyn_object_impl {
         }
         impl Hittable for DynObject {
             #[inline]
-            fn hit(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitData> {
+            fn hit(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitData> {
                 match self {
                     $(Self::$obj(o) => o.hit(ray, t_min, t_max, env),)*
                 }

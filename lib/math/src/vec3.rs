@@ -16,18 +16,14 @@
 use std::fmt::{Display, Formatter, Result as FResult};
 use std::ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Neg, Sub, SubAssign};
 
+#[cfg(feature = "serde")]
 use serde::de::{self, Deserializer, Visitor};
+#[cfg(feature = "serde")]
 use serde::ser::{SerializeTuple as _, Serializer};
+#[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-
-/***** TYPE ALIASES *****/
-/// Floating-point type used in the impl.
-#[allow(non_camel_case_types)]
-pub type fty = f64;
-
-
-
+use super::fty;
 
 
 /***** LIBRARY *****/
@@ -72,7 +68,7 @@ impl Vec3 {
 impl Vec3 {
     /// Returns whether this Vec3 is _nearly_ zero.
     ///
-    /// This is used to "round off" the last bit of colour, and as such, only useful for
+    /// This is used to "round off" the last bit of color, and as such, only useful for
     /// floating-point numbers.
     ///
     /// # Returns
@@ -108,7 +104,7 @@ impl Vec3 {
     /// A new Vec3 of floats that has the same direction but [length](Vec3::length()) `1`.
     #[inline]
     pub fn unit(self) -> Vec3 {
-        let len: f64 = self.length();
+        let len: fty = self.length();
         Vec3 { x: self.x / len, y: self.y / len, z: self.z / len }
     }
 
@@ -150,7 +146,7 @@ impl Vec3 {
 
     /// Adds a constant to a vector in `const` time.
     #[inline(always)]
-    pub const fn add_f(self, rhs: f64) -> Self { Self { x: self.x + rhs, y: self.y + rhs, z: self.z + rhs } }
+    pub const fn add_f(self, rhs: fty) -> Self { Self { x: self.x + rhs, y: self.y + rhs, z: self.z + rhs } }
 
     /// Adds another vector to this vector in `const` time.
     #[inline(always)]
@@ -163,7 +159,7 @@ impl Vec3 {
 
     /// Adds a constant to this vector in `const` time.
     #[inline(always)]
-    pub const fn add_f_mut(&mut self, rhs: f64) -> &mut Self {
+    pub const fn add_f_mut(&mut self, rhs: fty) -> &mut Self {
         self.x += rhs;
         self.y += rhs;
         self.z += rhs;
@@ -177,7 +173,7 @@ impl Vec3 {
 
     /// Subtracts a constant from a vector in `const` time.
     #[inline(always)]
-    pub const fn sub_f(self, rhs: f64) -> Self { Self { x: self.x - rhs, y: self.y - rhs, z: self.z - rhs } }
+    pub const fn sub_f(self, rhs: fty) -> Self { Self { x: self.x - rhs, y: self.y - rhs, z: self.z - rhs } }
 
     /// Subtracts another vector from this vector in `const` time.
     #[inline(always)]
@@ -190,7 +186,7 @@ impl Vec3 {
 
     /// Subtracts a constant from this vector in `const` time.
     #[inline(always)]
-    pub const fn sub_f_mut(&mut self, rhs: f64) -> &mut Self {
+    pub const fn sub_f_mut(&mut self, rhs: fty) -> &mut Self {
         self.x -= rhs;
         self.y -= rhs;
         self.z -= rhs;
@@ -204,7 +200,7 @@ impl Vec3 {
 
     /// Multiplies a constant to a vector in `const` time.
     #[inline(always)]
-    pub const fn mul_f(self, rhs: f64) -> Self { Self { x: self.x * rhs, y: self.y * rhs, z: self.z * rhs } }
+    pub const fn mul_f(self, rhs: fty) -> Self { Self { x: self.x * rhs, y: self.y * rhs, z: self.z * rhs } }
 
     /// Multiplies another vector to this vector in `const` time.
     #[inline(always)]
@@ -217,7 +213,7 @@ impl Vec3 {
 
     /// Multiplies a constant with this vector in `const` time.
     #[inline(always)]
-    pub const fn mul_f_mut(&mut self, rhs: f64) -> &mut Self {
+    pub const fn mul_f_mut(&mut self, rhs: fty) -> &mut Self {
         self.x *= rhs;
         self.y *= rhs;
         self.z *= rhs;
@@ -231,7 +227,7 @@ impl Vec3 {
 
     /// Divides a vector by a constant in `const` time.
     #[inline(always)]
-    pub const fn div_f(self, rhs: f64) -> Self { Self { x: self.x / rhs, y: self.y / rhs, z: self.z / rhs } }
+    pub const fn div_f(self, rhs: fty) -> Self { Self { x: self.x / rhs, y: self.y / rhs, z: self.z / rhs } }
 
     /// Divides this vector by another vector in `const` time.
     #[inline(always)]
@@ -244,7 +240,7 @@ impl Vec3 {
 
     /// Divides this vector by a constant in `const` time.
     #[inline(always)]
-    pub const fn div_f_mut(&mut self, rhs: f64) -> &mut Self {
+    pub const fn div_f_mut(&mut self, rhs: fty) -> &mut Self {
         self.x /= rhs;
         self.y /= rhs;
         self.z /= rhs;
@@ -337,25 +333,25 @@ impl DivAssign<fty> for Vec3 {
     fn div_assign(&mut self, rhs: fty) { self.div_f_mut(rhs); }
 }
 
-impl Add<Vec3> for f64 {
+impl Add<Vec3> for fty {
     type Output = Vec3;
 
     #[inline]
     fn add(self, rhs: Vec3) -> Self::Output { Vec3 { x: self + rhs.x, y: self + rhs.y, z: self + rhs.z } }
 }
-impl Sub<Vec3> for f64 {
+impl Sub<Vec3> for fty {
     type Output = Vec3;
 
     #[inline]
     fn sub(self, rhs: Vec3) -> Self::Output { Vec3 { x: self - rhs.x, y: self - rhs.y, z: self - rhs.z } }
 }
-impl Mul<Vec3> for f64 {
+impl Mul<Vec3> for fty {
     type Output = Vec3;
 
     #[inline]
     fn mul(self, rhs: Vec3) -> Self::Output { Vec3 { x: self * rhs.x, y: self * rhs.y, z: self * rhs.z } }
 }
-impl Div<Vec3> for f64 {
+impl Div<Vec3> for fty {
     type Output = Vec3;
 
     #[inline]
@@ -391,6 +387,7 @@ impl IndexMut<usize> for Vec3 {
     }
 }
 
+#[cfg(feature = "serde")]
 impl Serialize for Vec3 {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -404,6 +401,7 @@ impl Serialize for Vec3 {
         tup.end()
     }
 }
+#[cfg(feature = "serde")]
 impl<'de> Deserialize<'de> for Vec3 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where

@@ -20,21 +20,21 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::Loadable;
-use crate::math::{Colour, Vec3};
+use crate::math::{Color, Vec3, fty};
 
 
 /***** INTERFACES *****/
-/// Denotes something that is a texture - i.e., maps ray hit coordinates to a colour.
+/// Denotes something that is a texture - i.e., maps ray hit coordinates to a color.
 pub trait Textured {
-    /// Returns the colour of this texture at the given hit coordinate.
+    /// Returns the color of this texture at the given hit coordinate.
     ///
     /// # Arguments
     /// - `uv`: The hit coordinates mapped to the space of the object.
     /// - `p`: The point (in space) where the ray hit the object. I.e., some absolute position.
     ///
     /// # Returns
-    /// A [`Colour`] describing the colour of the texture at that location.
-    fn value(&self, uv: (f64, f64), p: Vec3) -> Colour;
+    /// A [`Color`] describing the color of the texture at that location.
+    fn value(&self, uv: (fty, fty), p: Vec3) -> Color;
 }
 
 
@@ -83,7 +83,7 @@ macro_rules! texture_impl {
         }
         impl Textured for Texture {
             #[inline]
-            fn value(&self,uv: (f64, f64), p: Vec3) -> Colour {
+            fn value(&self,uv: (fty, fty), p: Vec3) -> Color {
                 match self {
                     $(Self::$tex(t) => t.value(uv, p),)*
                 }
@@ -99,7 +99,7 @@ macro_rules! texture_impl {
 texture_impl!(
     /// A texture rendering as a checkerboard.
     Checker,
-    /// A texture doing a colour gradient.
+    /// A texture doing a color gradient.
     Gradient,
     /// A texture loaded from an image.
     Image(crate::render::image::Error),

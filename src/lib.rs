@@ -18,7 +18,6 @@
 pub mod common;
 pub mod hitlist;
 pub mod math;
-pub mod random;
 pub mod specifications;
 
 // Declare the subcommand modules

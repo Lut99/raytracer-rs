@@ -13,7 +13,7 @@ fn pdf3d(_x: [f64; 3]) -> f64 { 1.0 / (4.0 * std::f64::consts::PI) }
 
 pub fn random3_uniform() -> [f64; 3] {
     loop {
-        let p = [1.0 - 2.0 * fastrand::f64(), 1.0 - 2.0 * fastrand::f64(), 1.0 - 2.0 * fastrand::f64()];
+        let p = [1.0 - 2.0 * math::random::fty(), 1.0 - 2.0 * math::random::fty(), 1.0 - 2.0 * math::random::fty()];
         let lensq = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
         if lensq < 1.0 {
             return [p[0] / lensq.sqrt(), p[1] / lensq.sqrt(), p[2] / lensq.sqrt()];
@@ -24,7 +24,7 @@ pub fn random3_uniform() -> [f64; 3] {
 fn approximate(f: impl Fn(f64) -> f64, pdf: impl Fn(f64) -> f64, icd: impl Fn(f64) -> f64) -> f64 {
     let mut area = 0.0;
     for _ in 0..N {
-        let r = fastrand::f64();
+        let r = math::random::fty();
         if r == 0.0 {
             // Ignore values that createa a NaN later
             continue;

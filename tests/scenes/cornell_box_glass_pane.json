@@ -47,7 +47,7 @@
       ],
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.12,
           0.45,
           0.15,
@@ -74,7 +74,7 @@
       ],
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.65,
           0.05,
           0.05,
@@ -101,7 +101,7 @@
       ],
       "mat": {
         "type": "diffuse_light",
-        "colour": [
+        "color": [
           15.0,
           15.0,
           15.0,
@@ -128,7 +128,7 @@
       ],
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.73,
           0.73,
           0.73,
@@ -155,7 +155,7 @@
       ],
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.73,
           0.73,
           0.73,
@@ -182,7 +182,7 @@
       ],
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.73,
           0.73,
           0.73,
@@ -206,7 +206,7 @@
       ],
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.73,
           0.73,
           0.73,
@@ -248,7 +248,7 @@
       "mat": {
         "type": "dielectric",
         "refraction_index": 1.5,
-        "colour": [
+        "color": [
           1.0,
           1.0,
           1.0,

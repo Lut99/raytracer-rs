@@ -23,7 +23,7 @@ use log::{debug, error, info};
 use raytracer::common::input::Dimensions;
 use raytracer::generate;
 use raytracer::hitlist::{HitList, SplitMode};
-use raytracer::math::{AABB, Camera, Colour, Vec3};
+use raytracer::math::{AABB, Camera, Color, Vec3, fty, random};
 use raytracer::render::backends::multi::{MultiThreadRenderer, MultiThreadRendererConfig};
 use raytracer::render::backends::single::SingleThreadRenderer;
 use raytracer::render::image::Image;
@@ -307,8 +307,8 @@ fn main() -> ExitCode {
                                 mat: Material::LambertianTexture(LambertianTexture {
                                     texture: Texture::SpatialChecker(SpatialChecker {
                                         scale: 0.32,
-                                        black: Colour::new(0.2, 0.3, 0.1, 1.0),
-                                        white: Colour::new(0.9, 0.9, 0.9, 1.0),
+                                        black: Color::new(0.2, 0.3, 0.1, 1.0),
+                                        white: Color::new(0.9, 0.9, 0.9, 1.0),
                                     }),
                                 }),
                                 transforms: Vec::new(),
@@ -316,20 +316,20 @@ fn main() -> ExitCode {
                             }));
                             for a in -11..11 {
                                 for b in -11..11 {
-                                    let mat = fastrand::f64();
-                                    let center = Vec3::new(a as f64 + 0.9 * fastrand::f64(), 0.2, b as f64 + 0.9 * fastrand::f64());
+                                    let mat = random::fty();
+                                    let center = Vec3::new(a as fty + 0.9 * random::fty(), 0.2, b as fty + 0.9 * random::fty());
                                     if (center - Vec3::new(4.0, 0.2, 0.0)).length() > 0.9 {
                                         if mat < 0.8 {
                                             // It'll be a tiny diffuse sphere
-                                            let colour = Colour::new(fastrand::f64(), fastrand::f64(), fastrand::f64(), 1.0);
+                                            let color = Color::new(random::fty(), random::fty(), random::fty(), 1.0);
                                             let sphere = Sphere { center, radius: 0.2 };
-                                            objects.push(if fastrand::f64() < 0.1 {
+                                            objects.push(if random::fty() < 0.1 {
                                                 JsonObject::Object(Object {
                                                     obj: DynObject::Sphere(sphere),
-                                                    mat: Material::Lambertian(Lambertian { colour }),
+                                                    mat: Material::Lambertian(Lambertian { color }),
                                                     volumized: None,
                                                     transforms: vec![Transform::AnimatedTranslate(AnimatedTranslate {
-                                                        trajectory: Trajectory::Vertical { len: 0.5 * fastrand::f64() },
+                                                        trajectory: Trajectory::Vertical { len: 0.5 * random::fty() },
                                                         at: 0,
                                                         duration: 1000,
                                                     })],
@@ -337,23 +337,19 @@ fn main() -> ExitCode {
                                             } else {
                                                 JsonObject::Object(Object {
                                                     obj: DynObject::Sphere(sphere),
-                                                    mat: Material::Lambertian(Lambertian { colour }),
+                                                    mat: Material::Lambertian(Lambertian { color }),
                                                     volumized: None,
                                                     transforms: Vec::new(),
                                                 })
                                             });
                                         } else if mat < 0.95 {
                                             // Metal, with random fuzziness
-                                            let colour = Colour::new(
-                                                fastrand::f64() / 2.0 + 0.5,
-                                                fastrand::f64() / 2.0 + 0.5,
-                                                fastrand::f64() / 2.0 + 0.5,
-                                                1.0,
-                                            );
-                                            let fuzz = fastrand::f64() / 2.0;
+                                            let color =
+                                                Color::new(random::fty() / 2.0 + 0.5, random::fty() / 2.0 + 0.5, random::fty() / 2.0 + 0.5, 1.0);
+                                            let fuzz = random::fty() / 2.0;
                                             objects.push(JsonObject::Object(Object {
                                                 obj: DynObject::Sphere(Sphere { center, radius: 0.2 }),
-                                                mat: Material::Metal(Metal { colour, fuzz }),
+                                                mat: Material::Metal(Metal { color, fuzz }),
                                                 volumized: None,
                                                 transforms: Vec::new(),
                                             }));
@@ -363,7 +359,7 @@ fn main() -> ExitCode {
                                                 obj: DynObject::Sphere(Sphere { center, radius: 0.2 }),
                                                 mat: Material::Dielectric(Dielectric {
                                                     refraction_index: 1.5,
-                                                    colour: Colour::new(1.0, 1.0, 1.0, 1.0),
+                                                    color: Color::new(1.0, 1.0, 1.0, 1.0),
                                                 }),
                                                 volumized: None,
                                                 transforms: Vec::new(),
@@ -374,19 +370,19 @@ fn main() -> ExitCode {
                             }
                             objects.push(JsonObject::Object(Object {
                                 obj: DynObject::Sphere(Sphere { center: Vec3::new(0.0, 1.0, 0.0), radius: 1.0 }),
-                                mat: Material::Dielectric(Dielectric { refraction_index: 1.5, colour: Colour::new(1.0, 1.0, 1.0, 1.0) }),
+                                mat: Material::Dielectric(Dielectric { refraction_index: 1.5, color: Color::new(1.0, 1.0, 1.0, 1.0) }),
                                 volumized: None,
                                 transforms: Vec::new(),
                             }));
                             objects.push(JsonObject::Object(Object {
                                 obj: DynObject::Sphere(Sphere { center: Vec3::new(-4.0, 1.0, 0.0), radius: 1.0 }),
-                                mat: Material::Lambertian(Lambertian { colour: Colour::new(0.4, 0.2, 0.1, 1.0) }),
+                                mat: Material::Lambertian(Lambertian { color: Color::new(0.4, 0.2, 0.1, 1.0) }),
                                 volumized: None,
                                 transforms: Vec::new(),
                             }));
                             objects.push(JsonObject::Object(Object {
                                 obj: DynObject::Sphere(Sphere { center: Vec3::new(4.0, 1.0, 0.0), radius: 1.0 }),
-                                mat: Material::Metal(Metal { colour: Colour::new(0.7, 0.6, 0.5, 1.0), fuzz: 0.0 }),
+                                mat: Material::Metal(Metal { color: Color::new(0.7, 0.6, 0.5, 1.0), fuzz: 0.0 }),
                                 volumized: None,
                                 transforms: Vec::new(),
                             }));
@@ -395,19 +391,19 @@ fn main() -> ExitCode {
 
                         Book::NextWeek => {
                             // Define materials
-                            let ground = Material::Lambertian(Lambertian { colour: Colour::new(0.48, 0.83, 0.53, 1.0) });
-                            let light = Material::DiffuseLight(DiffuseLight { colour: Colour::new(7.0, 7.0, 7.0, 1.0) });
-                            let brown = Material::Lambertian(Lambertian { colour: Colour::new(0.7, 0.3, 0.1, 1.0) });
-                            let glass = Material::Dielectric(Dielectric { colour: Colour::new(1.0, 1.0, 1.0, 1.0), refraction_index: 1.5 });
-                            let grey_metal = Material::Metal(Metal { colour: Colour::new(0.8, 0.8, 0.9, 1.0), fuzz: 1.0 });
+                            let ground = Material::Lambertian(Lambertian { color: Color::new(0.48, 0.83, 0.53, 1.0) });
+                            let light = Material::DiffuseLight(DiffuseLight { color: Color::new(7.0, 7.0, 7.0, 1.0) });
+                            let brown = Material::Lambertian(Lambertian { color: Color::new(0.7, 0.3, 0.1, 1.0) });
+                            let glass = Material::Dielectric(Dielectric { color: Color::new(1.0, 1.0, 1.0, 1.0), refraction_index: 1.5 });
+                            let grey_metal = Material::Metal(Metal { color: Color::new(0.8, 0.8, 0.9, 1.0), fuzz: 1.0 });
                             let earth = Material::LambertianTexture(LambertianTexture {
                                 texture: Texture::Image(TexImage::ToLoad {
                                     path:   PathBuf::from("tests/scenes/earthmap.jpg"),
                                     format: Some(image::ImageFormat::Jpeg),
                                 }),
                             });
-                            let perlin_wink = Material::Lambertian(Lambertian { colour: Colour::new(0.5, 0.5, 0.5, 1.0) });
-                            let white = Material::Lambertian(Lambertian { colour: Colour::new(0.73, 0.73, 0.73, 1.0) });
+                            let perlin_wink = Material::Lambertian(Lambertian { color: Color::new(0.5, 0.5, 0.5, 1.0) });
+                            let white = Material::Lambertian(Lambertian { color: Color::new(0.73, 0.73, 0.73, 1.0) });
 
                             // Define the ground
                             let mut objects: Vec<JsonObject> = Vec::with_capacity(1000);
@@ -416,11 +412,11 @@ fn main() -> ExitCode {
                                 for j in 0..BOXES_PER_SIDE {
                                     // Compute the dimensions of each box
                                     let w = 100.0;
-                                    let x0 = -1000.0 + i as f64 * w;
-                                    let z0 = -1000.0 + j as f64 * w;
+                                    let x0 = -1000.0 + i as fty * w;
+                                    let z0 = -1000.0 + j as fty * w;
                                     let y0 = 0.0;
                                     let x1 = x0 + w;
-                                    let y1 = fastrand::f64() * 100.0 + 1.0;
+                                    let y1 = random::fty() * 100.0 + 1.0;
                                     let z1 = z0 + w;
                                     objects.push(JsonObject::Object(Object {
                                         obj: DynObject::Box(Box { aabb: AABB::from_points(Vec3::new(x0, y0, z0), Vec3::new(x1, y1, z1)) }),
@@ -480,7 +476,7 @@ fn main() -> ExitCode {
                             boundary.mat = Material::Empty;
                             boundary.volumized = Some(Volume::ConstantDensity(ConstantDensity {
                                 density: 0.2,
-                                phase_function: Isotropic { colour: Colour::new(0.2, 0.4, 0.9, 1.0) },
+                                phase_function: Isotropic { color: Color::new(0.2, 0.4, 0.9, 1.0) },
                             }));
                             objects.push(JsonObject::Object(boundary));
 
@@ -490,7 +486,7 @@ fn main() -> ExitCode {
                                 mat: Material::Empty,
                                 volumized: Some(Volume::ConstantDensity(ConstantDensity {
                                     density: 0.0001,
-                                    phase_function: Isotropic { colour: Colour::new(1.0, 1.0, 1.0, 1.0) },
+                                    phase_function: Isotropic { color: Color::new(1.0, 1.0, 1.0, 1.0) },
                                 })),
                                 transforms: Vec::new(),
                             }));
@@ -515,7 +511,7 @@ fn main() -> ExitCode {
                             for _ in 0..NUMBER_OF_SPHERES {
                                 orbs.push(JsonObject::Object(Object {
                                     obj: DynObject::Sphere(Sphere {
-                                        center: Vec3::new(fastrand::f64() * 165.0, fastrand::f64() * 165.0, fastrand::f64() * 165.0),
+                                        center: Vec3::new(random::fty() * 165.0, random::fty() * 165.0, random::fty() * 165.0),
                                         radius: 10.0,
                                     }),
                                     mat: white.clone(),
@@ -536,11 +532,11 @@ fn main() -> ExitCode {
                         },
 
                         Book::RestOfYourLife => {
-                            let neutral = Material::Lambertian(Lambertian { colour: Colour::new(0.73, 0.73, 0.73, 1.0) });
-                            let red = Material::Lambertian(Lambertian { colour: Colour::new(0.65, 0.05, 0.05, 1.0) });
-                            let green = Material::Lambertian(Lambertian { colour: Colour::new(0.12, 0.45, 0.15, 1.0) });
-                            let glass = Material::Dielectric(Dielectric { colour: Colour::new(1.0, 1.0, 1.0, 1.0), refraction_index: 1.5 });
-                            let light = Material::DiffuseLight(DiffuseLight { colour: Colour::new(15.0, 15.0, 15.0, 1.0) });
+                            let neutral = Material::Lambertian(Lambertian { color: Color::new(0.73, 0.73, 0.73, 1.0) });
+                            let red = Material::Lambertian(Lambertian { color: Color::new(0.65, 0.05, 0.05, 1.0) });
+                            let green = Material::Lambertian(Lambertian { color: Color::new(0.12, 0.45, 0.15, 1.0) });
+                            let glass = Material::Dielectric(Dielectric { color: Color::new(1.0, 1.0, 1.0, 1.0), refraction_index: 1.5 });
+                            let light = Material::DiffuseLight(DiffuseLight { color: Color::new(15.0, 15.0, 15.0, 1.0) });
 
                             let mut objects: Vec<JsonObject> = Vec::with_capacity(8);
                             objects.push(JsonObject::Object(Object {

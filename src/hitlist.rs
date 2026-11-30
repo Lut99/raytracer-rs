@@ -10,8 +10,7 @@ use std::ops::Range;
 use clap::ValueEnum;
 use log::debug;
 
-use crate::math::aabb::Interval;
-use crate::math::{AABB, Ray};
+use crate::math::{AABB, Interval, Ray, fty};
 use crate::specifications::materials::{Material, ObjectKind};
 use crate::specifications::objects::pdf::LightPDF;
 use crate::specifications::objects::{BoundingBoxable, DynObject, HitData, HitRecord, Hittable, JsonObject, MaterialOrVolume, Object};
@@ -117,7 +116,7 @@ impl BVHNode {
         let aabb: AABB = objs.iter().map(|(_, aabb)| *aabb).collect();
 
         // Find its largest axis
-        let dims: [f64; 3] = aabb.dims();
+        let dims: [fty; 3] = aabb.dims();
         let largest: usize = if dims[0] >= dims[1] && dims[0] >= dims[2] {
             0
         } else if dims[1] >= dims[0] && dims[1] >= dims[2] {
@@ -127,7 +126,7 @@ impl BVHNode {
         };
 
         // Sort the list of objects along this axis
-        objs.sort_by(|(_, lhs), (_, rhs)| f64::total_cmp(&lhs.dim(largest).min(), &rhs.dim(largest).min()));
+        objs.sort_by(|(_, lhs), (_, rhs)| fty::total_cmp(&lhs.dim(largest).min(), &rhs.dim(largest).min()));
 
         // Now split the list equally down the middle... (as best we can)
         let rhs = objs.split_off(objs_len / 2);
@@ -154,7 +153,7 @@ impl BVHNode {
     }
 
     /// Computes a list of hit objects.
-    fn hittest(&self, ray: Ray, t_min: f64, t_max: f64, hits: &mut Vec<(Interval, ObjectIndex)>) {
+    fn hittest(&self, ray: Ray, t_min: fty, t_max: fty, hits: &mut Vec<(Interval, ObjectIndex)>) {
         match self {
             Self::Branch(aabb, lhs, rhs) if aabb.hittest(ray, t_min, t_max).is_some() => {
                 lhs.hittest(ray, t_min, t_max, hits);
@@ -359,6 +358,10 @@ impl HitList {
     #[inline]
     pub fn light_pdf(&self) -> LightPDF<std::slice::Iter<'_, Object<DynObject, Material>>> { LightPDF { objs: self.speculars.iter() } }
 
+    /// Returns whether there are any lights in the hitlist.
+    #[inline(always)]
+    pub const fn has_lights(&self) -> bool { !self.speculars.is_empty() }
+
 
 
     /// Returns whether this HitTree is empty.
@@ -394,12 +397,12 @@ impl BoundingBoxable for HitList {
 impl Hittable for HitList {
     #[inline]
     #[cfg_attr(debug_assertions, track_caller)]
-    fn hit(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitData> {
+    fn hit(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitData> {
         self.hit_full(ray, t_min, t_max, env).map(|rec| rec.data)
     }
 }
 impl HitList {
-    pub fn hit_full(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitRecord<MaterialOrVolume<&'_ Material, &'_ Volume>>> {
+    pub fn hit_full(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitRecord<MaterialOrVolume<&'_ Material, &'_ Volume>>> {
         #[cfg(debug_assertions)]
         if ray.time < self.ts[0] || ray.time > self.ts[1] {
             panic!("HitTree initialized for time range {:?} cannot compute Ray hit at time {}", self.ts, ray.time);

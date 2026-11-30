@@ -14,7 +14,6 @@
 //
 
 use std::convert::Infallible;
-use std::f64::consts::PI;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -25,8 +24,7 @@ use super::super::objects::pdf::{CosinePDF, PDF as _};
 use super::super::scene::Environment;
 use super::super::textures::{Texture, Textured};
 use super::{ScatterRecord, Scattering};
-use crate::math::{Colour, ONB, Ray, Vec3};
-use crate::random;
+use crate::math::{Color, ONB, PI, Ray, Vec3, fty, random};
 
 
 /***** HELPER FUNCTIONS *****/
@@ -36,7 +34,7 @@ use crate::random;
 /// A new [`Vec3`] that represents the random vector.
 pub fn random3_uniform() -> Vec3 {
     // // Generate the three coordinates randomly
-    // let res: Vec3 = Vec3 { x: fastrand::f64(), y: fastrand::f64(), z: fastrand::f64() };
+    // let res: Vec3 = Vec3 { x: fastrand::fty(), y: fastrand::fty(), z: fastrand::fty() };
 
     // // Always return a unit vector version of this vector
     // res.unit()
@@ -65,8 +63,8 @@ pub fn random3_on_hemisphere(normal: Vec3) -> Vec3 {
 /// # Returns
 /// A new [`Vec3`] that represents the random vector.
 pub fn random3_cosine_direction() -> Vec3 {
-    let r1 = random::f64();
-    let r2 = random::f64();
+    let r1 = random::fty();
+    let r2 = random::fty();
     let r2_sqrt = r2.sqrt();
     let phi = 2.0 * PI * r1;
     let x = phi.cos() * r2_sqrt;
@@ -79,7 +77,7 @@ pub fn random3_cosine_direction() -> Vec3 {
 
 /// Implements the PDF used by Lambertian scattering.
 #[inline]
-pub fn lambertian_pdf(record: &HitData, scattered: Ray, env: &Environment) -> f64 {
+pub fn lambertian_pdf(record: &HitData, scattered: Ray, env: &Environment) -> fty {
     let pdf = CosinePDF { onb: ONB::from_single_axis(record.normal) };
     pdf.value(scattered, env)
 }
@@ -92,8 +90,8 @@ pub fn lambertian_pdf(record: &HitData, scattered: Ray, env: &Environment) -> f6
 /// Implements the laziest diffuse material, which simply uniformly bounces the ray off of its surface.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct Diffuse {
-    /// The colour of the material.
-    pub colour: Colour,
+    /// The color of the material.
+    pub color: Color,
 }
 impl Loadable for Diffuse {
     type Error = Infallible;
@@ -109,7 +107,7 @@ impl Scattering for Diffuse {
         // Return a ray scattered in a random direction
         let direction: Vec3 = random3_on_hemisphere(record.normal);
         // 1.0 / (2.0 * PI)
-        Some(ScatterRecord::from_ray(self.colour, Ray::new(record.hit, direction)))
+        Some(ScatterRecord::from_ray(self.color, Ray::new(record.hit, direction)))
     }
 }
 
@@ -118,8 +116,8 @@ impl Scattering for Diffuse {
 /// A diffuse material that emits light in all directions instead of scattering it.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct DiffuseLight {
-    /// The colour of the light.
-    pub colour: Colour,
+    /// The color of the light.
+    pub color: Color,
 }
 impl Loadable for DiffuseLight {
     type Error = Infallible;
@@ -131,7 +129,7 @@ impl Scattering for DiffuseLight {
     type PDF = Infallible;
 
     #[inline]
-    fn emitted(&self, _rec: &HitData) -> Colour { self.colour }
+    fn emitted(&self, _rec: &HitData) -> Color { self.color }
 }
 
 
@@ -139,8 +137,8 @@ impl Scattering for DiffuseLight {
 /// A diffuse material with truer scattering.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct Lambertian {
-    /// The colour of the material.
-    pub colour: Colour,
+    /// The color of the material.
+    pub color: Color,
 }
 impl Loadable for Lambertian {
     type Error = Infallible;
@@ -152,11 +150,11 @@ impl Scattering for Lambertian {
     type PDF = CosinePDF;
 
     #[inline]
-    fn pdf(&self, _ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> f64 { lambertian_pdf(record, scattered, env) }
+    fn pdf(&self, _ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> fty { lambertian_pdf(record, scattered, env) }
 
     #[inline]
     fn scatter(&self, _ray: Ray, record: &HitData, _env: &Environment) -> Option<ScatterRecord<Self::PDF>> {
-        Some(ScatterRecord::from_pdf(self.colour, CosinePDF { onb: ONB::from_single_axis(record.normal) }))
+        Some(ScatterRecord::from_pdf(self.color, CosinePDF { onb: ONB::from_single_axis(record.normal) }))
     }
 }
 
@@ -178,7 +176,7 @@ impl<T: Textured> Scattering for LambertianTexture<T> {
     type PDF = CosinePDF;
 
     #[inline]
-    fn pdf(&self, _ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> f64 { lambertian_pdf(record, scattered, env) }
+    fn pdf(&self, _ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> fty { lambertian_pdf(record, scattered, env) }
 
     #[inline]
     fn scatter(&self, _ray: Ray, record: &HitData, _env: &Environment) -> Option<ScatterRecord<Self::PDF>> {

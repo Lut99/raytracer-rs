@@ -21,7 +21,7 @@ use super::materials::{ScatterRecord, Scattering};
 use super::objects::HitData;
 use super::objects::pdf::PDF;
 use super::scene::Environment;
-use crate::math::{Colour, Ray, Vec3};
+use crate::math::{Color, Ray, Vec3, fty};
 
 
 /***** HELPER MACROS *****/
@@ -29,13 +29,13 @@ macro_rules! volumizing_ptr_impl {
     ('a, $ty:ty) => {
         impl<'a, T: Volumizing> Volumizing for $ty {
             #[inline]
-            fn volumize(&self, ray: Ray, t_front: f64, t_back: f64) -> Option<HitData> { <T as Volumizing>::volumize(self, ray, t_front, t_back) }
+            fn volumize(&self, ray: Ray, t_front: fty, t_back: fty) -> Option<HitData> { <T as Volumizing>::volumize(self, ray, t_front, t_back) }
         }
     };
     ($ty:ty) => {
         impl<'a, T: Volumizing> Volumizing for $ty {
             #[inline]
-            fn volumize(&self, ray: Ray, t_front: f64, t_back: f64) -> Option<HitData> { <T as Volumizing>::volumize(self, ray, t_front, t_back) }
+            fn volumize(&self, ray: Ray, t_front: fty, t_back: fty) -> Option<HitData> { <T as Volumizing>::volumize(self, ray, t_front, t_back) }
         }
     };
 }
@@ -58,7 +58,7 @@ pub trait Volumizing: Scattering {
     ///
     /// # Arguments
     /// - `ray`
-    fn volumize(&self, ray: Ray, t_front: f64, t_back: f64) -> Option<HitData>;
+    fn volumize(&self, ray: Ray, t_front: fty, t_back: fty) -> Option<HitData>;
 }
 
 // Pointer-like impls
@@ -92,7 +92,7 @@ macro_rules! volume_impl {
         // Interfaces
         impl PDF for VolumePDF {
             #[inline]
-            fn value(&self, direct: Ray, env: &Environment) -> f64 {
+            fn value(&self, direct: Ray, env: &Environment) -> fty {
                 match self {
                     $(Self::$volume(p) => p.value(direct, env),)*
                 }
@@ -122,7 +122,7 @@ macro_rules! volume_impl {
 
             #[inline]
             #[track_caller]
-            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> f64 {
+            fn pdf(&self, ray: Ray, record: &HitData, env: &Environment, scattered: Ray) -> fty {
                 match self {
                     $(Self::$volume(v) => v.pdf(ray, record, env, scattered),)*
                 }
@@ -130,7 +130,7 @@ macro_rules! volume_impl {
 
             #[inline]
             #[track_caller]
-            fn emitted(&self, rec: &HitData) -> Colour {
+            fn emitted(&self, rec: &HitData) -> Color {
                 match self {
                     $(Self::$volume(v) => v.emitted(rec),)*
                 }
@@ -146,7 +146,7 @@ macro_rules! volume_impl {
         }
         impl Volumizing for Volume {
             #[inline]
-            fn volumize(&self, ray: Ray, t_front: f64, t_back: f64) -> Option<HitData> {
+            fn volumize(&self, ray: Ray, t_front: fty, t_back: fty) -> Option<HitData> {
                 match self {
                     $(Self::$volume(v) => v.volumize(ray, t_front, t_back),)*
                 }

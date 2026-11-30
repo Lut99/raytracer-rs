@@ -13,7 +13,7 @@
       "radius": 100.0,
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.8,
           0.8,
           0.0,
@@ -31,7 +31,7 @@
       "radius": 0.5,
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.1,
           0.2,
           0.5,
@@ -50,7 +50,7 @@
       "mat": {
         "type": "dielectric",
         "refraction_index": 1.0,
-        "colour": [
+        "color": [
           1.0,
           1.0,
           1.0,
@@ -68,7 +68,7 @@
       "radius": 0.5,
       "mat": {
         "type": "metal",
-        "colour": [
+        "color": [
           0.8,
           0.6,
           0.2,

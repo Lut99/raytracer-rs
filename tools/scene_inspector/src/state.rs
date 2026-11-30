@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use log::{debug, info};
+use math::fty;
 use raytracer::specifications::scene::SceneFile;
 use thiserror::Error;
 use winit::event_loop::ActiveEventLoop;
@@ -186,7 +187,7 @@ impl State {
         debug!(target: "State::new", "Creating new Camera...");
         let mut cam = Camera::new(
             45.0,
-            config.width as f64 / config.height as f64,
+            config.width as fty / config.height as fty,
             Interval::new(0.1, 100.0),
             Vec3::new(0.0, 1.0, 2.0),
             Vec3::new(0.0, 0.0, 0.0),

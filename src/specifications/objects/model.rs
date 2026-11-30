@@ -26,18 +26,18 @@ use super::super::transforms::Transform;
 use super::super::volumes::Volume;
 use super::plane::Triangle;
 use super::{DynObject, Group, JsonObject, Object};
-use crate::math::{Colour, Vec3};
+use crate::math::{Color, Vec3, fty};
 
 
 /***** CONSTANTS *****/
 /// Default, gray material.
-pub const DEFAULT_MAT: Material = Material::Lambertian(Lambertian { colour: Colour { r: 0.5, g: 0.5, b: 0.5, a: 1.0 } });
+pub const DEFAULT_MAT: Material = Material::Lambertian(Lambertian { color: Color { r: 0.5, g: 0.5, b: 0.5, a: 1.0 } });
 /// Checkered material for when the material was unknown
 pub const UNKNOWN_MAT: Material = Material::LambertianTexture(LambertianTexture {
     texture: Texture::SpatialChecker(SpatialChecker {
         scale: 0.35,
-        black: Colour { r: 0.0, g: 0.0, b: 0.0, a: 1.0 },
-        white: Colour { r: 0.0, g: 1.0, b: 1.0, a: 1.0 },
+        black: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 },
+        white: Color { r: 0.0, g: 1.0, b: 1.0, a: 1.0 },
     }),
 });
 
@@ -118,7 +118,7 @@ fn split_four_into_triangles(vs: [Vec3; 4]) -> [[Vec3; 3]; 2] {
     // The second triangle is the line + the fourth point s.t. the fourth point is closest to it.
     // See: <https://stackoverflow.com/a/73431349/5270125>
     let axis = [(t1[0], t1[1]), (t1[1], t1[2]), (t1[0], t1[2])];
-    let mut smallest_l: Option<(usize, f64)> = None;
+    let mut smallest_l: Option<(usize, fty)> = None;
     for (i, (p1, p2)) in axis.into_iter().enumerate() {
         let m = midpoint_of(p1, p2);
         let dist = (vs[3] - m).length2();
@@ -241,7 +241,7 @@ impl Model {
                     .map(|(name, mtl)| {
                         // Note: very narrow, extend as we go
                         if let Some(kd) = mtl.color_diffuse {
-                            (name, Material::Lambertian(Lambertian { colour: Colour::new(kd.r, kd.g, kd.b, 1.0) }))
+                            (name, Material::Lambertian(Lambertian { color: Color::new(kd.r, kd.g, kd.b, 1.0) }))
                         } else {
                             panic!("Unsupported coloring on material {name:?}");
                         }

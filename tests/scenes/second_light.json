@@ -33,7 +33,7 @@
       "radius": 1000.0,
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.5,
           0.5,
           0.5,
@@ -51,7 +51,7 @@
       "radius": 2.0,
       "mat": {
         "type": "lambertian",
-        "colour": [
+        "color": [
           0.5,
           0.5,
           0.5,
@@ -69,7 +69,7 @@
       "radius": 2.0,
       "mat": {
         "type": "diffuse_light",
-        "colour": [
+        "color": [
           4.0,
           4.0,
           4.0,
@@ -96,7 +96,7 @@
       ],
       "mat": {
         "type": "diffuse_light",
-        "colour": [
+        "color": [
           4.0,
           4.0,
           4.0,

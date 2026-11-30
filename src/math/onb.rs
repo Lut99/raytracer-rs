@@ -5,7 +5,7 @@
 //!   A class for representing orthonormal basises of coordinate systems.
 //
 
-use super::vec3::Vec3;
+use super::Vec3;
 
 
 /***** LIBRARY *****/
@@ -59,17 +59,4 @@ impl ONB {
     /// The transformed `Vec3`.
     #[inline]
     pub fn transform(&self, vec: Vec3) -> Vec3 { vec.x * self.u + vec.y * self.v + vec.z * self.w }
-}
-impl Vec3 {
-    /// Returns this vector in the given [`ONB`]'s coordinate space.
-    ///
-    /// Inverse interface of [`ONB::transform()`].
-    ///
-    /// # Arguments
-    /// - `onb`: Some [`ONB`] to transform this vector to.
-    ///
-    /// # Returns
-    /// The transformed `Vec3`.
-    #[inline]
-    pub fn transform(self, onb: &ONB) -> Vec3 { onb.transform(self) }
 }

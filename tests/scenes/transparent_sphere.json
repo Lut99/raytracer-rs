@@ -9,8 +9,8 @@
       ],
       "radius": 0.5,
       "mat": {
-        "type": "static_colour",
-        "colour": [
+        "type": "static_color",
+        "color": [
           1.0,
           0.0,
           0.0,

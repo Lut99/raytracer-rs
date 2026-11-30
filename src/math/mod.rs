@@ -1,30 +1,19 @@
-//  MOD.rs
+//  MATH.rs
 //    by Lut99
 //
-//  Created:
-//    27 Apr 2023, 13:27:16
-//  Last edited:
-//    30 Apr 2023, 12:04:35
-//  Auto updated?
-//    Yes
-//
 //  Description:
-//!   The `math` module implements the math needed for the RayTracer.
+//!   Raytracer-specific math build on top of [`math`]. Crazy, right.
 //
 
 // Declare the submodules
 pub mod aabb;
 pub mod camera;
-pub mod colour;
 pub mod onb;
 pub mod ray;
-pub mod utils;
-pub mod vec3;
 
-// Bring some stuff into the global namespace for convenience
+// (Re-)Exports
 pub use aabb::AABB;
 pub use camera::Camera;
-pub use colour::Colour;
+pub use math::{Color, Interval, PI, Vec3, fty, random};
 pub use onb::ONB;
 pub use ray::Ray;
-pub use vec3::Vec3;

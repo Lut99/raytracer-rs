@@ -20,6 +20,8 @@ use console::style;
 use image::{ColorType, EncodableLayout as _, RgbaImage};
 use log::{debug, info};
 
+use crate::math::fty;
+
 
 /***** ERRORS *****/
 /// Defines the errors for this crate.
@@ -80,9 +82,9 @@ pub fn gradient(path: impl AsRef<Path>, dims: (u32, u32), fix_dirs: bool) -> Res
         let y: u32 = dims.1 - 1 - y;
         for x in 0..dims.0 {
             // Simply write the pixel values
-            image.push((255.0 * (x as f64 / (dims.0 - 1) as f64)).round() as u8);
-            image.push((255.0 * (y as f64 / (dims.1 - 1) as f64)).round() as u8);
-            image.push((255.0 as f64 * 0.25).round() as u8);
+            image.push((255.0 * (x as fty / (dims.0 - 1) as fty)).round() as u8);
+            image.push((255.0 * (y as fty / (dims.1 - 1) as fty)).round() as u8);
+            image.push((255.0 as fty * 0.25).round() as u8);
             image.push(255);
         }
     }

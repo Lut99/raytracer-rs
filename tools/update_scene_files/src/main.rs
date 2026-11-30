@@ -69,7 +69,7 @@ const fn interval(a: math_old::aabb::Interval) -> math_new::aabb::Interval {
 const fn aabb(a: math_old::AABB) -> math_new::AABB { math_new::AABB { x: interval(a.x), y: interval(a.y), z: interval(a.z) } }
 
 #[inline]
-fn colour(c: math_old::Colour) -> math_new::Colour { math_new::Colour::new(c.r, c.g, c.b, c.a) }
+fn color(c: math_old::Colour) -> math_new::Colour { math_new::Colour::new(c.r, c.g, c.b, c.a) }
 
 #[inline]
 const fn vec3(vec: math_old::Vec3) -> math_new::Vec3 { math_new::Vec3::new(vec.x, vec.y, vec.z) }
@@ -99,7 +99,7 @@ fn object(obj: objects_old::Object) -> objects_new::JsonObject {
             let mut obj = object(*cd.boundary);
             let vol = volumes_new::Volume::ConstantDensity(volumes_new::ConstantDensity {
                 density: cd.density,
-                phase_function: materials_new::Isotropic { colour: colour(cd.phase_function.colour) },
+                phase_function: materials_new::Isotropic { colour: color(cd.phase_function.colour) },
             });
             inject_vol_in_json_object(&mut obj, vol);
             obj
@@ -159,39 +159,39 @@ fn object(obj: objects_old::Object) -> objects_new::JsonObject {
 fn material(mat: materials_old::Material) -> materials_new::Material {
     match mat {
         materials_old::Material::Dielectric(d) => {
-            materials_new::Material::Dielectric(materials_new::Dielectric { refraction_index: d.refraction_index, colour: colour(d.colour) })
+            materials_new::Material::Dielectric(materials_new::Dielectric { refraction_index: d.refraction_index, colour: color(d.colour) })
         },
-        materials_old::Material::Diffuse(d) => materials_new::Material::Diffuse(materials_new::Diffuse { colour: colour(d.colour) }),
-        materials_old::Material::DiffuseLight(d) => materials_new::Material::DiffuseLight(materials_new::DiffuseLight { colour: colour(d.colour) }),
-        materials_old::Material::Isotropic(i) => materials_new::Material::Isotropic(materials_new::Isotropic { colour: colour(i.colour) }),
-        materials_old::Material::Lambertian(l) => materials_new::Material::Lambertian(materials_new::Lambertian { colour: colour(l.colour) }),
+        materials_old::Material::Diffuse(d) => materials_new::Material::Diffuse(materials_new::Diffuse { colour: color(d.colour) }),
+        materials_old::Material::DiffuseLight(d) => materials_new::Material::DiffuseLight(materials_new::DiffuseLight { colour: color(d.colour) }),
+        materials_old::Material::Isotropic(i) => materials_new::Material::Isotropic(materials_new::Isotropic { colour: color(i.colour) }),
+        materials_old::Material::Lambertian(l) => materials_new::Material::Lambertian(materials_new::Lambertian { colour: color(l.colour) }),
         materials_old::Material::LambertianTexture(l) => {
             materials_new::Material::LambertianTexture(materials_new::LambertianTexture { texture: texture(l.texture) })
         },
-        materials_old::Material::Metal(m) => materials_new::Material::Metal(materials_new::Metal { colour: colour(m.colour), fuzz: m.fuzz }),
+        materials_old::Material::Metal(m) => materials_new::Material::Metal(materials_new::Metal { colour: color(m.colour), fuzz: m.fuzz }),
         materials_old::Material::NormalMap(_) => materials_new::Material::NormalMap(materials_new::NormalMap),
         materials_old::Material::PartialDielectric(d) => materials_new::Material::PartialDielectric(materials_new::PartialDielectric {
             refraction_index: d.refraction_index,
-            colour: colour(d.colour),
+            colour: color(d.colour),
         }),
-        materials_old::Material::StaticColour(s) => materials_new::Material::StaticColour(materials_new::StaticColour { colour: colour(s.colour) }),
+        materials_old::Material::StaticColour(s) => materials_new::Material::StaticColour(materials_new::StaticColour { colour: color(s.colour) }),
     }
 }
 
 fn texture(tex: textures_old::Texture) -> textures_new::Texture {
     match tex {
         textures_old::Texture::Checker(c) => {
-            textures_new::Texture::Checker(textures_new::Checker { scale: c.scale, black: colour(c.black), white: colour(c.white) })
+            textures_new::Texture::Checker(textures_new::Checker { scale: c.scale, black: color(c.black), white: color(c.white) })
         },
         textures_old::Texture::Gradient(g) => {
-            textures_new::Texture::Gradient(textures_new::Gradient { colour1: colour(g.colour1), colour2: colour(g.colour2) })
+            textures_new::Texture::Gradient(textures_new::Gradient { colour1: color(g.colour1), colour2: color(g.colour2) })
         },
         textures_old::Texture::Image(textures_old::Image::ToLoad { path, format }) => {
             textures_new::Texture::Image(textures_new::Image::ToLoad { path, format })
         },
         textures_old::Texture::Image(_) => unreachable!(),
         textures_old::Texture::SpatialChecker(c) => {
-            textures_new::Texture::SpatialChecker(textures_new::SpatialChecker { scale: c.scale, black: colour(c.black), white: colour(c.white) })
+            textures_new::Texture::SpatialChecker(textures_new::SpatialChecker { scale: c.scale, black: color(c.black), white: color(c.white) })
         },
     }
 }
@@ -278,7 +278,7 @@ fn main() -> ExitCode {
             environment: scene_new::Environment {
                 air_refraction_index: old.environment.air_refraction_index,
                 background: match old.environment.background {
-                    scene_old::Background::Colour(c) => scene_new::Background::Colour(colour(c)),
+                    scene_old::Background::Colour(c) => scene_new::Background::Colour(color(c)),
                     scene_old::Background::IlluminatedSky => scene_new::Background::IlluminatedSky,
                     scene_old::Background::None => scene_new::Background::None,
                 },

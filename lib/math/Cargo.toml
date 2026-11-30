@@ -1,0 +1,24 @@
+[package]
+name = "raytracer-math"
+version = "0.1.0"
+edition = "2024"
+authors = [ "Lut99" ]
+license.workspace = true
+repository.workspace = true
+description = "The core math of `raytracer-rs` separated into a separate crate. Weeeeee!"
+
+
+[dependencies]
+fastrand = { version = "2.4.0", default-features = false, features = ["std"], optional = true }
+image = { version = "0.25.0", default-features = false, optional = true }
+serde = { version = "1.0.0", default-features = false, features = ["derive"], optional = true }
+
+
+[features]
+default = []
+
+image = ["dep:image"]
+random = ["dep:fastrand"]
+serde = ["dep:serde", "image/serde"]
+
+rasterizer = []

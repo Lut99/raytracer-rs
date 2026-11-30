@@ -11,8 +11,8 @@ pub mod object;
 
 // Imports
 use log::{debug, warn};
+use math::{Interval, fty};
 use object::Object;
-use raytracer::math::aabb::Interval;
 use raytracer::specifications::scene::SceneFile;
 use raytracer::specifications::{materials as rtm, objects as rto};
 
@@ -93,7 +93,7 @@ impl World {
         // Get the camera settings
         let cam = Camera::new(
             scene.camera.vfov,
-            u32::from(scene.camera.dims.1) as f64 / u32::from(scene.camera.dims.0) as f64,
+            u32::from(scene.camera.dims.1) as fty / u32::from(scene.camera.dims.0) as fty,
             Interval::new(0.1, 100.0),
             scene.camera.pos.lookfrom,
             scene.camera.pos.lookat,

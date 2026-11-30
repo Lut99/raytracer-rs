@@ -22,7 +22,6 @@ base64 = "0.22.0"
 clap = { version = "4.6.0", features = ["derive"] }
 console = "0.16.0"
 error-trace = "4.0.0"
-fastrand = "2.4.0"
 humanlog = { git = "https://github.com/Lut99/humanlog-rs", tag = "v0.2.0" }
 image = { version = "0.25.0", features = ["serde"] }
 indicatif = "0.18.0"
@@ -35,6 +34,8 @@ thiserror = "2.0.0"
 
 mtllib = { git = "https://github.com/Lut99/mtllib-rs", rev = "b5bf50dede619534ae903b177212ea19dfd9c6b3", optional = true }
 obj = { git = "https://github.com/Lut99/obj-rs", rev = "c8a1f4dfd9866b6c9201712edd0b3e046a43d8a7", optional = true }
+
+math = { path = "lib/math", features = ["image", "random", "serde"], package = "raytracer-math" }
 
 
 [features]
@@ -52,6 +53,8 @@ obj = ["dep:mtllib", "dep:obj"]
 [workspace]
 resolver = "2"
 members = [
+    "lib/math",
+
     "tools/scene_inspector",
     "tools/update_scene_files"
 ]

@@ -19,10 +19,10 @@ use log::info;
 
 use super::super::RayRenderer;
 use super::super::image::Image;
-use super::cpu::ray_colour;
+use super::cpu::ray_color;
 use crate::hitlist::HitList;
 use crate::math::camera::Camera;
-use crate::math::colour::Colour;
+use crate::math::{Color, fty};
 use crate::specifications::scene::Environment;
 
 
@@ -78,11 +78,11 @@ impl RayRenderer for SingleThreadRenderer {
         // Let us fire all the rays (we go top-to-bottom)
         let start: Instant = Instant::now();
         for (i, (_, x, y, ray)) in cam.rays(0).enumerate() {
-            // Compute the colour of the Ray
-            let colour: Colour = ray_colour(ray, world, self.max_depth, env);
+            // Compute the color of the Ray
+            let color: Color = ray_color(ray, world, self.max_depth, env);
 
-            // Add the colour to the image.
-            image[(x, y)] += colour;
+            // Add the color to the image.
+            image[(x, y)] += color;
 
             // Computed a ray!
             if let Some(prgs) = &mut prgs {
@@ -94,23 +94,23 @@ impl RayRenderer for SingleThreadRenderer {
         }
 
         // Fix the final pixel values
-        let scale: f64 = 1.0 / cam.n_samples() as f64;
-        for colour in image.iter_mut() {
+        let scale: fty = 1.0 / cam.n_samples() as fty;
+        for color in image.iter_mut() {
             // NaN catchall
-            colour.prune_nans();
+            color.prune_nans();
 
-            // Scale the colours appropriately
-            *colour *= scale;
+            // Scale the colors appropriately
+            *color *= scale;
             if self.gamma_correction {
-                *colour = colour.gamma();
+                *color = color.gamma();
             }
-            *colour = colour.opaque().clamp();
+            *color = color.opaque().clamp();
         }
 
         if let Some(prgs) = prgs {
             prgs.1.finish_with_message(format!(
                 "Done (averaged {:.2} rays/s)",
-                (dims.0 as u64 * dims.1 as u64 * cam.n_samples()) as f64 / start.elapsed().as_secs() as f64
+                (dims.0 as u64 * dims.1 as u64 * cam.n_samples()) as fty / start.elapsed().as_secs() as fty
             ));
         }
 

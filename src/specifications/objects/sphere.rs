@@ -13,7 +13,6 @@
 //
 
 use std::convert::Infallible;
-use std::f64::consts::PI;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -23,21 +22,20 @@ use super::super::scene::Environment;
 use super::hitrecord::HitData;
 use super::pdf::PDF;
 use super::{BoundingBoxable, Hittable};
-use crate::math::{AABB, ONB, Ray, Vec3};
-use crate::random;
+use crate::math::{AABB, ONB, PI, Ray, Vec3, fty, random};
 
 
 /***** HELPER FUNCTIONS *****/
 /// Computes a sphere's AABB.
 #[inline]
-fn sphere_aabb(center: Vec3, radius: f64) -> AABB {
+fn sphere_aabb(center: Vec3, radius: fty) -> AABB {
     let aabb = AABB::from_points(center - radius, center + radius);
     aabb
 }
 
 /// Computes the uv-coordinate pair on a sphere given a normal point (and direction) on it.
 #[inline]
-fn sphere_uv(p: Vec3) -> (f64, f64) {
+fn sphere_uv(p: Vec3) -> (fty, fty) {
     // Compute the polar coordinates on the sphere
     let theta = (-p.y).acos();
     let phi = (-p.z).atan2(p.x) + PI;
@@ -46,24 +44,24 @@ fn sphere_uv(p: Vec3) -> (f64, f64) {
 
 /// Computes a sphere's hit yay or nay.
 #[inline]
-fn sphere_hit(center: Vec3, radius: f64, ray: Ray, t_min: f64, t_max: f64) -> Option<HitData> {
+fn sphere_hit(center: Vec3, radius: fty, ray: Ray, t_min: fty, t_max: fty) -> Option<HitData> {
     // Compute the distance between the origin of the ray and the center of the sphere
     let oc: Vec3 = ray.origin - center;
 
     // We compute `a`, `b` and `c` in the classic ABC-formula. This we do to find the intersections between the Ray (origin + t*direction) and the sphere (x^2 + y^2 + z^2 = r^2).
     // For more explanation, see the tutorial (<https://raytracing.github.io/books/RayTracingInOneWeekend.html#addingasphere/ray-sphereintersection>)
-    let a: f64 = ray.direct.length2();
-    let half_b: f64 = oc.dot(ray.direct);
-    let c: f64 = oc.length2() - radius * radius;
+    let a: fty = ray.direct.length2();
+    let half_b: fty = oc.dot(ray.direct);
+    let c: fty = oc.length2() - radius * radius;
 
     // Compute the discriminant only, since we're only interested in the number of roots
     // D < 0 -> no intersection, D == 0 -> one intersection (touching side), D > 0 -> two intersections (passing through)
-    let d: f64 = half_b * half_b - a * c;
+    let d: fty = half_b * half_b - a * c;
     if d >= 0.0 {
-        let sqrtd: f64 = d.sqrt();
+        let sqrtd: fty = d.sqrt();
 
         // Compute the t by filling in the (optimized) ABC formula and assert it is within t_min and t_max
-        let mut root: f64 = (-half_b - sqrtd) / a;
+        let mut root: fty = (-half_b - sqrtd) / a;
         if root < t_min || root > t_max {
             // Re-try with the other D option
             root = (-half_b + sqrtd) / a;
@@ -87,9 +85,9 @@ fn sphere_hit(center: Vec3, radius: f64, ray: Ray, t_min: f64, t_max: f64) -> Op
 
 
 /// Generates a random point on the facing side of a sphere.
-pub fn random3_to_sphere(radius: f64, dist_sqrt: f64) -> Vec3 {
-    let r1 = random::f64();
-    let r2 = random::f64();
+pub fn random3_to_sphere(radius: fty, dist_sqrt: fty) -> Vec3 {
+    let r1 = random::fty();
+    let r2 = random::fty();
     let z = 1.0 + r2 * ((1.0 - radius * radius / dist_sqrt).sqrt() - 1.0);
 
     let phi = 2.0 * PI * r1;
@@ -110,7 +108,7 @@ pub struct Sphere {
     /// The center point of the sphere.
     pub center: Vec3,
     /// The radius of the sphere.
-    pub radius: f64,
+    pub radius: fty,
 }
 
 impl Loadable for Sphere {
@@ -125,9 +123,9 @@ impl BoundingBoxable for Sphere {
 }
 impl PDF for Sphere {
     #[inline]
-    fn value(&self, direct: Ray, env: &Environment) -> f64 {
+    fn value(&self, direct: Ray, env: &Environment) -> fty {
         // Do the expensive, harder test
-        if self.hit(direct, 0.001, f64::INFINITY, env).is_none() {
+        if self.hit(direct, 0.001, fty::INFINITY, env).is_none() {
             return 0.0;
         }
 
@@ -146,7 +144,7 @@ impl PDF for Sphere {
     }
 }
 impl Hittable for Sphere {
-    fn hit(&self, ray: Ray, t_min: f64, t_max: f64, _env: &Environment) -> Option<HitData> { sphere_hit(self.center, self.radius, ray, t_min, t_max) }
+    fn hit(&self, ray: Ray, t_min: fty, t_max: fty, _env: &Environment) -> Option<HitData> { sphere_hit(self.center, self.radius, ray, t_min, t_max) }
 }
 
 

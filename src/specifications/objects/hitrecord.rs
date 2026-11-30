@@ -7,7 +7,7 @@
 
 use super::super::materials::{ScatterRecord, Scattering};
 use super::super::scene::Environment;
-use crate::math::{Colour, Ray, Vec3};
+use crate::math::{Color, Ray, Vec3, fty};
 
 
 /***** LIBRARY *****/
@@ -17,7 +17,7 @@ pub struct HitData {
     /// The (closest) point where the [`Ray`] hits an object.
     pub hit: Vec3,
     /// The (closest) point where the [`Ray`] hits an object, given as distance from the ray's origin.
-    pub t: f64,
+    pub t: fty,
     /// The time of the hit.
     pub time: u64,
     /// The surface normal on the point we are hitting.
@@ -25,7 +25,7 @@ pub struct HitData {
     /// Whether we are hitting the front face of the object or the backface.
     pub front_face: bool,
     /// An XY-coordinate pair relative to the object (useful for texture mapping).
-    pub uv: (f64, f64),
+    pub uv: (fty, fty),
 }
 
 // Constructors
@@ -42,7 +42,7 @@ impl HitData {
     /// # Returns
     /// A new `HitData` with the math taken care of.
     #[inline]
-    pub fn new(ray: Ray, hit: Vec3, t: f64, outward_normal: Vec3, uv: (f64, f64)) -> Self {
+    pub fn new(ray: Ray, hit: Vec3, t: fty, outward_normal: Vec3, uv: (fty, fty)) -> Self {
         // Compute the normal from the outward normal, remembering the direction
         let front_face: bool = ray.direct.dot(outward_normal) < 0.0;
         let normal: Vec3 = if front_face { outward_normal } else { -outward_normal };
@@ -78,7 +78,7 @@ impl<M> HitRecord<M> {
     /// # Returns
     /// A new `HitRecord` with the math taken care of.
     #[inline]
-    pub fn new(ray: Ray, hit: Vec3, t: f64, outward_normal: Vec3, uv: (f64, f64), mat: M) -> Self {
+    pub fn new(ray: Ray, hit: Vec3, t: fty, outward_normal: Vec3, uv: (fty, fty), mat: M) -> Self {
         Self { mat, data: HitData::new(ray, hit, t, outward_normal, uv) }
     }
 }
@@ -93,16 +93,16 @@ impl<M: Scattering> HitRecord<M> {
     /// - `scattered`: The [`Ray`] that we scatter away from this object.
     ///
     /// # Returns
-    /// A [`Colour`] of the light being emitted. Is black if this emits nothing.
+    /// A [`Color`] of the light being emitted. Is black if this emits nothing.
     #[inline]
-    pub fn pdf(&self, ray: Ray, env: &Environment, scattered: Ray) -> f64 { self.mat.pdf(ray, &self.data, env, scattered) }
+    pub fn pdf(&self, ray: Ray, env: &Environment, scattered: Ray) -> fty { self.mat.pdf(ray, &self.data, env, scattered) }
 
     /// Emits from the internal material using the internal [`HitData`].
     ///
     /// # Returns
-    /// A [`Colour`] of the light being emitted. Is black if this emits nothing.
+    /// A [`Color`] of the light being emitted. Is black if this emits nothing.
     #[inline]
-    pub fn emitted(&self) -> Colour { self.mat.emitted(&self.data) }
+    pub fn emitted(&self) -> Color { self.mat.emitted(&self.data) }
 
     /// Scatters the internal material using the internal [`HitData`].
     ///
@@ -111,7 +111,7 @@ impl<M: Scattering> HitRecord<M> {
     /// - `env`: Some [`Environment`] describing global properties of the scene.
     ///
     /// # Returns
-    /// A next [`Ray`] after the object's bounce, if any; an attenuated [`Colour`] for this
+    /// A next [`Ray`] after the object's bounce, if any; an attenuated [`Color`] for this
     /// material and the scattering PDF's correction weight.
     #[inline]
     pub fn scatter(&self, ray: Ray, env: &Environment) -> Option<ScatterRecord<M::PDF>> { self.mat.scatter(ray, &self.data, env) }

@@ -14,7 +14,7 @@ use super::super::Loadable;
 use super::super::scene::Environment;
 use super::pdf::PDF;
 use super::{BoundingBoxable, HitData, Hittable};
-use crate::math::{AABB, Ray, Vec3};
+use crate::math::{AABB, Ray, Vec3, fty};
 
 
 /***** LIBRARY *****/
@@ -38,12 +38,12 @@ impl BoundingBoxable for Box {
 }
 impl PDF for Box {
     #[inline]
-    fn value(&self, direct: Ray, env: &Environment) -> f64 { self.aabb.value(direct, env) }
+    fn value(&self, direct: Ray, env: &Environment) -> fty { self.aabb.value(direct, env) }
 
     #[inline]
     fn sample(&self, t_us: u64, origin: Vec3) -> Vec3 { self.aabb.sample(t_us, origin) }
 }
 impl Hittable for Box {
     #[inline]
-    fn hit(&self, ray: Ray, t_min: f64, t_max: f64, env: &Environment) -> Option<HitData> { self.aabb.hit(ray, t_min, t_max, env) }
+    fn hit(&self, ray: Ray, t_min: fty, t_max: fty, env: &Environment) -> Option<HitData> { self.aabb.hit(ray, t_min, t_max, env) }
 }

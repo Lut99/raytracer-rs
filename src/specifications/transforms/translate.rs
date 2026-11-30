@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::super::objects::HitData;
 use super::Transforming;
-use crate::math::{Ray, Vec3};
+use crate::math::{Ray, Vec3, fty};
 
 
 /***** AUXILLARY *****/
@@ -19,7 +19,7 @@ use crate::math::{Ray, Vec3};
 #[serde(rename_all = "snake_case")]
 pub enum Trajectory {
     /// It's a simple, vertical trajectory that is linearly walked and finishes at the duration.
-    Vertical { len: f64 },
+    Vertical { len: fty },
 }
 
 
@@ -101,7 +101,7 @@ impl AnimatedTranslate {
         }
 
         // Compute the fraction of time passed
-        let f: f64 = (t_us - self.at) as f64 / self.duration as f64;
+        let f: fty = (t_us - self.at) as fty / self.duration as fty;
 
         // Use that to update the position
         match self.trajectory {

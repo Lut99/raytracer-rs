@@ -6,6 +6,7 @@
 //!   instead or rays ¯\_(ツ)_/¯
 //
 
+use math::fty;
 use raytracer::math::camera::degrees_to_radians;
 use wgpu::util::DeviceExt;
 
@@ -14,7 +15,7 @@ use super::{Interval, Mat4, Vec3};
 
 /***** HELPER FUNCTIONS *****/
 /// Computes the cotanges of a value.
-pub fn cotan(x: f64) -> f64 {
+pub fn cotan(x: fty) -> fty {
     let x2 = 2.0 * x;
     -x2.sin() / (x2.cos() - 1.0)
 }
@@ -41,9 +42,9 @@ pub struct CameraViewProjMat4 {
 pub struct Camera {
     // Properties
     /// Vertical Field-of-View
-    pub vfov:   f64,
+    pub vfov:   fty,
     /// Aspect ratio.
-    pub aspect: f64,
+    pub aspect: fty,
     /// The interval on which the Z-axis is rendered.
     pub z:      Interval,
 
@@ -75,7 +76,7 @@ impl Camera {
     /// # Returns
     /// A new Camera.
     #[inline]
-    pub const fn new(vfov: f64, aspect: f64, z: Interval, lookfrom: Vec3, lookat: Vec3, up: Vec3) -> Self {
+    pub const fn new(vfov: fty, aspect: fty, z: Interval, lookfrom: Vec3, lookat: Vec3, up: Vec3) -> Self {
         Self { vfov, aspect, z, lookfrom, lookat, up, gpu: None }
     }
 }
@@ -237,7 +238,7 @@ mod tests {
 
     /***** HELPER FUNCTIONS *****/
     #[inline]
-    const fn mat4_to_matrix4(mat: Mat4) -> Matrix4<f64> {
+    const fn mat4_to_matrix4(mat: Mat4) -> Matrix4<fty> {
         Matrix4 {
             x: Vector4 { x: mat.0[0][0], y: mat.0[1][0], z: mat.0[2][0], w: mat.0[3][0] },
             y: Vector4 { x: mat.0[0][1], y: mat.0[1][1], z: mat.0[2][1], w: mat.0[3][1] },
@@ -247,16 +248,16 @@ mod tests {
     }
 
     #[inline]
-    const fn vec3_to_point3(vec: Vec3) -> Point3<f64> { Point3 { x: vec.x, y: vec.y, z: vec.z } }
+    const fn vec3_to_point3(vec: Vec3) -> Point3<fty> { Point3 { x: vec.x, y: vec.y, z: vec.z } }
 
     #[inline]
-    const fn vec3_to_vector3(vec: Vec3) -> Vector3<f64> { Vector3 { x: vec.x, y: vec.y, z: vec.z } }
+    const fn vec3_to_vector3(vec: Vec3) -> Vector3<fty> { Vector3 { x: vec.x, y: vec.y, z: vec.z } }
 
 
 
     #[inline]
-    fn round_matrix4<const DECIMALS: i32>(mat: &mut Matrix4<f64>) {
-        let decimals: f64 = 10.0f64.powi(DECIMALS);
+    fn round_matrix4<const DECIMALS: i32>(mat: &mut Matrix4<fty>) {
+        let decimals: fty = (10.0 as fty).powi(DECIMALS);
         for y in 0..4 {
             for x in 0..4 {
                 mat[y][x] = (decimals * mat[y][x]).round() / decimals;

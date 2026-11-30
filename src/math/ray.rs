@@ -14,7 +14,7 @@
 
 use std::fmt::{Display, Formatter, Result as FResult};
 
-use super::vec3::Vec3;
+use super::{Vec3, fty};
 
 
 /***** LIBRARY *****/
@@ -80,7 +80,7 @@ impl Ray {
     /// # Returns
     /// A new [`Vec3`] that represents the point along the Ray.
     #[inline]
-    pub fn at(&self, t: f64) -> Vec3 { self.origin + t * self.direct }
+    pub fn at(&self, t: fty) -> Vec3 { self.origin + t * self.direct }
 }
 
 impl Display for Ray {
