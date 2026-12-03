@@ -10,4 +10,4 @@ pub mod camera;
 
 // (Re-)Exports
 pub use camera::Camera;
-pub use math::{Interval, Mat4, Vec3, fty};
+pub use math::{Deg, Interval, Mat4, Rad, Vec3, fty};

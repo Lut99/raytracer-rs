@@ -7,10 +7,9 @@
 //
 
 use math::fty;
-use raytracer::math::camera::degrees_to_radians;
 use wgpu::util::DeviceExt;
 
-use super::{Interval, Mat4, Vec3};
+use super::{Deg, Interval, Mat4, Rad, Vec3};
 
 
 /***** HELPER FUNCTIONS *****/
@@ -42,7 +41,7 @@ pub struct CameraViewProjMat4 {
 pub struct Camera {
     // Properties
     /// Vertical Field-of-View
-    pub vfov:   fty,
+    pub vfov:   Rad,
     /// Aspect ratio.
     pub aspect: fty,
     /// The interval on which the Z-axis is rendered.
@@ -76,8 +75,8 @@ impl Camera {
     /// # Returns
     /// A new Camera.
     #[inline]
-    pub const fn new(vfov: fty, aspect: fty, z: Interval, lookfrom: Vec3, lookat: Vec3, up: Vec3) -> Self {
-        Self { vfov, aspect, z, lookfrom, lookat, up, gpu: None }
+    pub fn new(vfov: impl Into<Deg>, aspect: fty, z: Interval, lookfrom: Vec3, lookat: Vec3, up: Vec3) -> Self {
+        Self { vfov: vfov.into().into(), aspect, z, lookfrom, lookat, up, gpu: None }
     }
 }
 
@@ -117,8 +116,8 @@ impl Camera {
     /// A 4D matrix that represents the current camera's depth properties.
     pub fn build_proj_mat4(&self) -> Mat4 {
         // From: https://docs.rs/cgmath/latest/src/cgmath/projection.rs.html#109-171
-        let angle = degrees_to_radians(self.vfov);
-        let f = cotan(angle / 2.0);
+        let angle: Rad = self.vfov.into();
+        let f = cotan(angle.as_fty() / 2.0);
         #[cfg_attr(rustfmt, rustfmt_skip)]
         Mat4([
             [f / self.aspect, 0.0,  0.0,                                                           0.0                                                                ],

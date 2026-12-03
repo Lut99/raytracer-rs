@@ -9,42 +9,41 @@ use serde::{Deserialize, Serialize};
 
 use super::super::objects::HitData;
 use super::Transforming;
-use crate::math::camera::degrees_to_radians;
-use crate::math::{AABB, Ray, Vec3, fty};
+use crate::math::{AABB, Deg, Rad, Ray, Vec3, fty};
 
 
 /***** HELPER FUNCTIONS *****/
 /// Rotates a vector around the Y-axis.
 #[inline]
-fn rotate_x(vec: Vec3, sin_theta: fty, cos_theta: fty) -> Vec3 {
-    Vec3::new(vec.x, cos_theta * vec.y - sin_theta * vec.z, sin_theta * vec.y + cos_theta * vec.z)
+fn rotate_x(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
+    Vec3::new(vec.x, cos_theta.as_fty() * vec.y - sin_theta.as_fty() * vec.z, sin_theta.as_fty() * vec.y + cos_theta.as_fty() * vec.z)
 }
 /// Rotates a vector back around the Y-axis.
 #[inline]
-fn rotate_x_back(vec: Vec3, sin_theta: fty, cos_theta: fty) -> Vec3 {
-    Vec3::new(vec.x, cos_theta * vec.y + sin_theta * vec.z, -sin_theta * vec.y + cos_theta * vec.z)
+fn rotate_x_back(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
+    Vec3::new(vec.x, (cos_theta * vec.y + sin_theta * vec.z).as_fty(), -sin_theta.as_fty() * vec.y + cos_theta.as_fty() * vec.z)
 }
 
 /// Rotates a vector around the Y-axis.
 #[inline]
-fn rotate_y(vec: Vec3, sin_theta: fty, cos_theta: fty) -> Vec3 {
-    Vec3::new(cos_theta * vec.x - sin_theta * vec.z, vec.y, sin_theta * vec.x + cos_theta * vec.z)
+fn rotate_y(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
+    Vec3::new(cos_theta.as_fty() * vec.x - sin_theta.as_fty() * vec.z, vec.y, sin_theta.as_fty() * vec.x + cos_theta.as_fty() * vec.z)
 }
 /// Rotates a vector back around the Y-axis.
 #[inline]
-fn rotate_y_back(vec: Vec3, sin_theta: fty, cos_theta: fty) -> Vec3 {
-    Vec3::new(cos_theta * vec.x + sin_theta * vec.z, vec.y, -sin_theta * vec.x + cos_theta * vec.z)
+fn rotate_y_back(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
+    Vec3::new(cos_theta.as_fty() * vec.x + sin_theta.as_fty() * vec.z, vec.y, -sin_theta.as_fty() * vec.x + cos_theta.as_fty() * vec.z)
 }
 
 /// Rotates a vector around the Z-axis.
 #[inline]
-fn rotate_z(vec: Vec3, sin_theta: fty, cos_theta: fty) -> Vec3 {
-    Vec3::new(cos_theta * vec.x - sin_theta * vec.y, sin_theta * vec.x - cos_theta * vec.y, vec.z)
+fn rotate_z(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
+    Vec3::new(cos_theta.as_fty() * vec.x - sin_theta.as_fty() * vec.y, sin_theta.as_fty() * vec.x - cos_theta.as_fty() * vec.y, vec.z)
 }
 /// Rotates a vector back around the Y-axis.
 #[inline]
-fn rotate_z_back(vec: Vec3, sin_theta: fty, cos_theta: fty) -> Vec3 {
-    Vec3::new(cos_theta * vec.x + sin_theta * vec.y, -sin_theta * vec.x + cos_theta * vec.y, vec.z)
+fn rotate_z_back(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
+    Vec3::new(cos_theta.as_fty() * vec.x + sin_theta.as_fty() * vec.y, -sin_theta.as_fty() * vec.x + cos_theta.as_fty() * vec.y, vec.z)
 }
 
 
@@ -64,14 +63,14 @@ macro_rules! rotate_impl {
         #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
         pub struct $name {
             /// The angle, in degrees.
-            pub angle: fty,
+            pub angle: Deg,
         }
 
         // Rotation
         impl $name {
             /// Computes the sin(\theta) and cos(\theta) for `self.`
-            fn compute_sin_cos_theta(&self) -> (fty, fty) {
-                let angle_radians: fty = degrees_to_radians(self.angle);
+            fn compute_sin_cos_theta(&self) -> (Rad, Rad) {
+                let angle_radians: Rad = self.angle.into();
                 (angle_radians.sin(), angle_radians.cos())
             }
         }

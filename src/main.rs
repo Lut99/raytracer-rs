@@ -522,7 +522,7 @@ fn main() -> ExitCode {
                             objects.push(JsonObject::Group(Group {
                                 objs: orbs,
                                 transforms: vec![
-                                    Transform::RotateY(RotateY { angle: 15.0 }),
+                                    Transform::RotateY(RotateY { angle: 15.0.into() }),
                                     Transform::Translate(Translate { pos: Vec3::new(-100.0, 270.0, 395.0) }),
                                 ],
                             }));
@@ -604,7 +604,7 @@ fn main() -> ExitCode {
                                 mat: neutral,
                                 volumized: None,
                                 transforms: vec![
-                                    Transform::RotateY(RotateY { angle: 15.0 }),
+                                    Transform::RotateY(RotateY { angle: 15.0.into() }),
                                     Transform::Translate(Translate { pos: Vec3::new(265.0, 0.0, 295.0) }),
                                 ],
                             }));

@@ -14,14 +14,10 @@
 //
 
 use super::ray::Ray;
-use super::{PI, Vec3, fty, random};
+use super::{Deg, Rad, Vec3, fty, random};
 
 
 /***** HELPER FUNCTION *****/
-/// Turns degrees into radians, crazy.
-#[inline]
-pub const fn degrees_to_radians(degrees: fty) -> fty { degrees * PI / 180.0 }
-
 /// Samples a random point in a unit disk.
 #[inline]
 pub fn random_in_unit_disk() -> Vec3 {
@@ -125,7 +121,7 @@ pub struct Camera {
     /// The amount of samples to cast per-pixel.
     n_samples:     u64,
     /// The amount of defocus to use. Set to 0 to disable.
-    defocus_angle: fty,
+    defocus_angle: Rad,
     /// The amount of defocus to render in the horizontal direction.
     defocus_u:     Vec3,
     /// The amount of defocus to render in the vertical direction.
@@ -169,14 +165,16 @@ impl Camera {
     pub fn new(
         dims: (u32, u32),
         n_samples: u64,
-        vfov: fty,
-        defocus_angle: fty,
+        vfov: impl Into<Deg>,
+        defocus_angle: impl Into<Deg>,
         mut focus_dist: fty,
         shutter_time_us: u64,
         lookfrom: Vec3,
         lookat: Vec3,
         up: Vec3,
     ) -> Self {
+        let (vfov, defocus_angle) = (vfov.into(), defocus_angle.into());
+
         // Compute the origin
         let origin: Vec3 = lookfrom;
 
@@ -187,7 +185,7 @@ impl Camera {
 
         // Compute the viewport dimensions
         let aspect_ratio: fty = dims.0 as fty / dims.1 as fty;
-        let theta = degrees_to_radians(vfov);
+        let theta = Rad::from(vfov);
         let h = (theta / 2.0).tan();
         let viewport_height = 2.0 * h * focus_dist;
         let viewport_width = viewport_height * aspect_ratio;
@@ -196,14 +194,14 @@ impl Camera {
         let w = (lookfrom - lookat).unit();
         let u = up.cross(w).unit();
         let v = w.cross(u);
-        let horizontal: Vec3 = viewport_width * u;
-        let vertical: Vec3 = viewport_height * v;
+        let horizontal: Vec3 = viewport_width.as_fty() * u;
+        let vertical: Vec3 = viewport_height.as_fty() * v;
 
         // Compute the lower left corner position of the vector (such that we can add the horizontal and vertical vectors)
         let lower_left: Vec3 = origin - (focus_dist * w) - horizontal / 2.0 - vertical / 2.0;
 
         // Calculate the defocus disk
-        let defocus_radius = focus_dist * (degrees_to_radians(defocus_angle / 2.0)).tan();
+        let defocus_radius = (focus_dist * Rad::from(defocus_angle / 2.0).tan()).as_fty();
         let defocus_u = u * defocus_radius;
         let defocus_v = v * defocus_radius;
 
@@ -211,7 +209,7 @@ impl Camera {
         Self {
             dims: (if dims.0 > 0 { dims.0 } else { panic!("Width cannot be 0") }, if dims.1 > 0 { dims.1 } else { panic!("Height cannot be 0") }),
             n_samples: if n_samples > 0 { n_samples } else { panic!("Number of samples cannot be 0") },
-            defocus_angle,
+            defocus_angle: defocus_angle.into(),
             defocus_u,
             defocus_v,
             shutter_time: if shutter_time_us > 0 { shutter_time_us } else { panic!("Shutter time cannot be 0") },
@@ -238,7 +236,7 @@ impl Camera {
     /// A [`Ray`] casted through the Camera lens.
     #[inline]
     pub fn cast(&self, u: fty, v: fty, s: fty, t_us: u64) -> Ray {
-        let ray_origin: Vec3 = if self.defocus_angle <= 0.0 { self.origin } else { defocus_disk_sample(self) };
+        let ray_origin: Vec3 = if self.defocus_angle.as_fty() <= 0.0 { self.origin } else { defocus_disk_sample(self) };
         Ray::with_time(
             ray_origin,
             self.lower_left + u * self.horizontal + v * self.vertical - ray_origin,
