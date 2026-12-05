@@ -20,6 +20,8 @@ use crate::fty;
 #[cfg(feature = "rasterizer")]
 use crate::interval::Interval;
 #[cfg(feature = "rasterizer")]
+use crate::mat3::Mat3;
+#[cfg(feature = "rasterizer")]
 use crate::rotation::Rad;
 use crate::vec3::Vec3;
 use crate::vec4::Vec4;
@@ -212,6 +214,73 @@ impl Mat4 {
     #[inline]
     pub fn view_proj(aspect: fty, vfov: impl Into<Rad>, z: Interval, lookfrom: Vec3, lookat: Vec3, lookup: Vec3) -> Mat4 {
         Self::proj(aspect, vfov, z).matmul(Self::view(lookfrom, lookat, lookup))
+    }
+
+
+
+    /// Creates an empty, doing-nothing transformation matrix.
+    ///
+    /// # Returns
+    /// A 4D matrix that represents the identity transformation matrix.
+    #[inline(always)]
+    pub const fn identity() -> Self {
+        Self::new(Vec4::new(1.0, 0.0, 0.0, 0.0), Vec4::new(0.0, 1.0, 0.0, 0.0), Vec4::new(0.0, 0.0, 1.0, 0.0), Vec4::new(0.0, 0.0, 0.0, 1.0))
+    }
+
+    /// Creates a transformation matrix doing a rotational transformation around the X.
+    ///
+    /// # Arguments
+    /// - `angle`: The angle of rotation.
+    ///
+    /// # Returns
+    /// A 4D matrix that does rotations around the X-axis.
+    #[inline(always)]
+    pub fn x_rotation(angle: impl Into<Rad>) -> Self {
+        let Mat3 { x, y, z } = Mat3::x_rotation(angle);
+        Self::new(Vec4::from_3d(x, 0.0), Vec4::from_3d(y, 0.0), Vec4::from_3d(z, 0.0), Vec4::new(0.0, 0.0, 0.0, 1.0))
+    }
+
+    /// Creates a transformation matrix doing a rotational transformation around the Y.
+    ///
+    /// # Arguments
+    /// - `angle`: The angle of rotation.
+    ///
+    /// # Returns
+    /// A 4D matrix that does rotations around the Y-axis.
+    #[inline(always)]
+    pub fn y_rotation(angle: impl Into<Rad>) -> Self {
+        let Mat3 { x, y, z } = Mat3::y_rotation(angle);
+        Self::new(Vec4::from_3d(x, 0.0), Vec4::from_3d(y, 0.0), Vec4::from_3d(z, 0.0), Vec4::new(0.0, 0.0, 0.0, 1.0))
+    }
+
+    /// Creates a transformation matrix doing a rotational transformation around the Z.
+    ///
+    /// # Arguments
+    /// - `angle`: The angle of rotation.
+    ///
+    /// # Returns
+    /// A 4D matrix that does rotations around the Z-axis.
+    #[inline(always)]
+    pub fn z_rotation(angle: impl Into<Rad>) -> Self {
+        let Mat3 { x, y, z } = Mat3::z_rotation(angle);
+        Self::new(Vec4::from_3d(x, 0.0), Vec4::from_3d(y, 0.0), Vec4::from_3d(z, 0.0), Vec4::new(0.0, 0.0, 0.0, 1.0))
+    }
+
+    /// Creates a transformation matrix doing a translation.
+    ///
+    /// # Arguments
+    /// - `offset`: The offset over three axes.
+    ///
+    /// # Returns
+    /// A 4D matrix that does a translation of `offset`.
+    #[inline(always)]
+    pub const fn translation(pos: Vec3) -> Self {
+        // See <https://codesignal.com/learn/courses/3d-worlds-and-matrix-transformations/lessons/translation-and-rotation-matrices>
+        let mut id = Self::identity();
+        id.x.w = pos.x;
+        id.y.w = pos.y;
+        id.z.w = pos.z;
+        id
     }
 }
 

@@ -12,6 +12,7 @@ use super::super::pipeline::Pipeline;
 use super::super::vertex::Vertex;
 use super::super::vertex_list::VertexList;
 use crate::spec::materials::{LoadedMaterial, Material};
+use crate::world::object::Object;
 
 
 /***** LIBRARY *****/
@@ -31,7 +32,14 @@ impl<M: Material> VertexRenderer<M> {
     ///   has.
     /// - `cam_bind_group_layout`: A [`wgpu::BindGroupLayout`] created by the camera so it may be
     ///   attached in your pipeline.
-    pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat, cam_bind_group_layout: &wgpu::BindGroupLayout) -> Self {
+    /// - `trans_bind_group_layout`: A [`wgpu::BindGroupLayout`] created by the transition matrix
+    ///   so it may be attached in your pipeline.
+    pub fn new(
+        device: &wgpu::Device,
+        surface_format: wgpu::TextureFormat,
+        cam_bind_group_layout: &wgpu::BindGroupLayout,
+        trans_bind_group_layout: &wgpu::BindGroupLayout,
+    ) -> Self {
         // Define the bind group layouts for this renderer
         let mat_bind_group_layout = M::BIND_GROUP_LAYOUT_DESCRIPTOR.as_ref().map(|bgld| device.create_bind_group_layout(bgld));
 
@@ -76,7 +84,16 @@ impl<M: Material> VertexRenderer<M> {
         // Build the pipeline and, therefor, self
         Self {
             _mat:     PhantomData,
-            pipeline: Pipeline::new("triangle diffuse renderer", device, cam_bind_group_layout, mat_bind_group_layout, vstate, fstate, pstate),
+            pipeline: Pipeline::new(
+                "triangle diffuse renderer",
+                device,
+                cam_bind_group_layout,
+                Some(trans_bind_group_layout),
+                mat_bind_group_layout,
+                vstate,
+                fstate,
+                pstate,
+            ),
         }
     }
 }
@@ -117,11 +134,32 @@ impl<'p, 'e> MatRecord<'p, 'e> {
     /// # Arguments
     /// - `mat`: A [`Material`] containing the vertices to draw.
     #[track_caller]
-    pub fn record_mat(&mut self, mat: &LoadedMaterial) -> DrawRecord<'_, 'e> {
+    pub fn record_mat(&mut self, mat: &LoadedMaterial) -> ObjectRecord<'_, 'e> {
         // Attach the material resources
-        mat.record_on(1, self.0);
+        mat.record_on(2, self.0);
 
         // Continue recording
+        ObjectRecord(self.0)
+    }
+}
+
+
+
+/// Allows one to do the last recording step which includes a draw call.
+pub struct ObjectRecord<'p, 'e>(&'p mut wgpu::RenderPass<'e>);
+
+// GPU
+impl<'p, 'e> ObjectRecord<'p, 'e> {
+    /// Writes a draw call to the internal render pass using the given data.
+    ///
+    /// # Arguments
+    /// - `obj`: An [`Object`] containing the vertices to draw.
+    #[track_caller]
+    pub fn record_obj(&mut self, obj: &Object) -> DrawRecord<'_, 'e> {
+        // Attach the vertex & index buffers
+        obj.record_on(1, self.0);
+
+        // Run the draw call!
         DrawRecord(self.0)
     }
 }

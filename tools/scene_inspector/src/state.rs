@@ -19,7 +19,6 @@ use winit::window::Window;
 // use super::gpu::Texture;
 use crate::gpu::Depth;
 use crate::logic::camera_controller::CameraController;
-use crate::math::{Camera, Interval, Vec3};
 use crate::world::World;
 
 
@@ -91,6 +90,7 @@ pub struct State {
     cam_controller: CameraController,
 
     // Pipelines
+    /// All of the things we want to render.
     world: World,
 
     // State
@@ -185,21 +185,9 @@ impl State {
         let mut depth_buffer = Depth::new((config.width, config.height));
         depth_buffer.load_gpu(&device);
 
-        // Load the camera
-        debug!(target: "State::new", "Creating new Camera...");
-        let mut cam = Camera::new(
-            (config.width, config.height),
-            45.0,
-            Interval::new(0.1, 100.0),
-            Vec3::new(0.0, 1.0, 2.0),
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(0.0, 1.0, 0.0),
-        );
-        cam.load_gpu(&device);
-
         // Create the world from the scene
         let mut world = World::from_scene_file(scene);
-        world.load_gpu(&device, surface_format, cam.bind_group_layout());
+        world.load_gpu(&device, surface_format);
 
         // Finally create self
         info!(target: "State::new", "Initialization success");

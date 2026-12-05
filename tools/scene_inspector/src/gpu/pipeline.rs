@@ -41,6 +41,7 @@ impl Pipeline {
         label: &'static str,
         device: &wgpu::Device,
         cam_bind_group_layout: &wgpu::BindGroupLayout,
+        trans_bind_group_layout: Option<&wgpu::BindGroupLayout>,
         mat_bind_group_layout: Option<wgpu::BindGroupLayout>,
         vshader: wgpu::VertexState<'_>,
         fshader: Option<wgpu::FragmentState<'_>>,
@@ -50,7 +51,7 @@ impl Pipeline {
         debug!(target: "Pipeline::new", "Preparing for render pipeline creation...");
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(&format!("{label} pipeline layout")),
-            bind_group_layouts: &[Some(cam_bind_group_layout), mat_bind_group_layout.as_ref()],
+            bind_group_layouts: &[Some(cam_bind_group_layout), trans_bind_group_layout, mat_bind_group_layout.as_ref()],
             immediate_size: 0,
         });
 

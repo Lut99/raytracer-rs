@@ -135,7 +135,7 @@ impl CameraController {
 
         // Rotate the camera horizontally
         let backward = cam.lookfrom - cam.lookat;
-        let backward = Mat3::y_axis_rotation(1.5 * sensitivity * -self.rotate_horizontal as f64).vecmul(backward);
+        let backward = Mat3::y_rotation(1.5 * sensitivity * -self.rotate_horizontal as f64).vecmul(backward);
 
         // Rotate the camera vertically
         let angle = Rad::new(1.5 * sensitivity * -self.rotate_vertical as f64);

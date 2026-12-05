@@ -21,7 +21,7 @@ struct VertexOutput {
 
 
 /***** INPUT *****/
-@group(1) @binding(0) var<uniform> mat: Diffuse;
+@group(2) @binding(0) var<uniform> mat: Diffuse;
 
 
 

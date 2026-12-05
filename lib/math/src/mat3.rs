@@ -132,7 +132,7 @@ impl Mat3 {
     /// # Arguments
     /// - `angle`: The amount of rotation.
     #[inline(always)]
-    pub fn x_axis_rotation(angle: impl Into<Rad>) -> Self {
+    pub fn x_rotation(angle: impl Into<Rad>) -> Self {
         // From: <https://en.wikipedia.org/wiki/Rotation_matrix>
         let angle = angle.into().as_fty();
         let (cos_theta, sin_theta) = (angle.cos(), angle.sin());
@@ -144,7 +144,7 @@ impl Mat3 {
     /// # Arguments
     /// - `angle`: The amount of rotation.
     #[inline(always)]
-    pub fn y_axis_rotation(angle: impl Into<Rad>) -> Self {
+    pub fn y_rotation(angle: impl Into<Rad>) -> Self {
         // From: <https://en.wikipedia.org/wiki/Rotation_matrix>
         let angle = angle.into().as_fty();
         let (cos_theta, sin_theta) = (angle.cos(), angle.sin());
@@ -156,7 +156,7 @@ impl Mat3 {
     /// # Arguments
     /// - `angle`: The amount of rotation.
     #[inline(always)]
-    pub fn z_axis_rotation(angle: impl Into<Rad>) -> Self {
+    pub fn z_rotation(angle: impl Into<Rad>) -> Self {
         // From: <https://en.wikipedia.org/wiki/Rotation_matrix>
         let angle = angle.into().as_fty();
         let (cos_theta, sin_theta) = (angle.cos(), angle.sin());

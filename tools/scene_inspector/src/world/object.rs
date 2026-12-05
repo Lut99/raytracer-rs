@@ -45,9 +45,13 @@ impl Object {
 // GPU
 impl Object {
     /// Loads the vertex buffer's resources, internally.
-    pub fn load_gpu(&mut self, device: &wgpu::Device) {
+    pub fn load_gpu(&mut self, device: &wgpu::Device, trans_bind_group_layout: &wgpu::BindGroupLayout) {
         for (i, vs) in self.vs_diffuse.values_mut().enumerate() {
             vs.load_gpu(&format!("diffuse vertex buffer {i}"), device);
         }
+        self.transforms.load_gpu(device, trans_bind_group_layout);
     }
+
+    /// Records this object's resources on the given pass.
+    pub fn record_on(&self, offset: u32, pass: &mut wgpu::RenderPass<'_>) { self.transforms.record_on(offset, pass); }
 }

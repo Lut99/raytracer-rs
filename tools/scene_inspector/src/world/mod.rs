@@ -20,6 +20,7 @@ use crate::gpu::renderers::{AxisRenderer, VertexRenderer};
 use crate::gpu::vertex_list::VertexList;
 use crate::math::Camera;
 use crate::spec::materials::{Diffuse, LoadedMaterial, Material as _};
+use crate::spec::transforms::Transforms;
 
 
 /***** HELPER FUNCTIONS *****/
@@ -91,16 +92,21 @@ impl World {
     #[track_caller]
     pub fn from_scene_file(scene: SceneFile) -> Self {
         // Get the camera settings
+        debug!(target: "World::new", "Creating new Camera...");
         let cam = Camera::new(
             (u32::from(scene.camera.dims.0), u32::from(scene.camera.dims.1)),
             scene.camera.vfov,
             Interval::new(0.1, 100.0),
-            scene.camera.pos.lookfrom,
-            scene.camera.pos.lookat,
-            scene.camera.pos.lookup,
+            // scene.camera.pos.lookfrom,
+            // scene.camera.pos.lookat,
+            // scene.camera.pos.lookup,
+            math::Vec3::new(300.0, 0.0, 0.0),
+            math::Vec3::new(0.0, 0.0, 0.0),
+            math::Vec3::new(0.0, 1.0, 0.0),
         );
 
         // Go through objects
+        debug!(target: "World::new", "Loading scene objects...");
         let mut objs = Vec::new();
         let mut diffuse = Vec::new();
         for obj in scene.objects {
@@ -136,20 +142,21 @@ impl World {
 // GPU
 impl World {
     /// Loads the required GPU resources.
-    pub fn load_gpu(&mut self, device: &wgpu::Device, surface_format: wgpu::TextureFormat, cam_bind_group_layout: &wgpu::BindGroupLayout) {
-        // Load the camera
+    pub fn load_gpu(&mut self, device: &wgpu::Device, surface_format: wgpu::TextureFormat) {
+        // Load the camera & transitions bind group layout
         self.cam.load_gpu(device);
+        let trans_bind_group_layout = device.create_bind_group_layout(&Transforms::BIND_GROUP_LAYOUT_DESCRIPTOR);
 
         // Load the axis renderer.
-        self.axes = Some(AxisRenderer::new(device, surface_format, cam_bind_group_layout));
+        self.axes = Some(AxisRenderer::new(device, surface_format, self.cam.bind_group_layout()));
 
         // Load the objects
         for obj in &mut self.objs {
-            obj.load_gpu(device);
+            obj.load_gpu(device, &trans_bind_group_layout);
         }
 
         // Load the pipeline(s) and material(s)
-        self.diffuse.1 = Some(VertexRenderer::<Diffuse>::new(device, surface_format, cam_bind_group_layout));
+        self.diffuse.1 = Some(VertexRenderer::<Diffuse>::new(device, surface_format, self.cam.bind_group_layout(), &trans_bind_group_layout));
         for (mat, loaded_mat) in &mut self.diffuse.0 {
             *loaded_mat = Some(mat.load_gpu(device, self.diffuse.1.as_ref().unwrap().mat_bind_group_layout()));
         }
@@ -175,6 +182,9 @@ impl World {
             let Some(loaded_mat) = loaded_mat else { panic!("Call World::load_gpu() before calling World::record_on()") };
             let mut rec = rec.record_mat(loaded_mat);
             for obj in &self.objs {
+                // Record the object's resources
+                let mut rec = rec.record_obj(obj);
+
                 // Only do vertices for this material _instance_, not just its type
                 let Some(vs) = obj.vs_diffuse.get(&i) else { continue };
                 rec.record_draw(vs);

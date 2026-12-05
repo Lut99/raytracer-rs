@@ -12,12 +12,12 @@ use super::super::pipeline::Pipeline;
 
 /***** CONSTANTS *****/
 const VERTICES: [AxisVertex; 6] = [
-    AxisVertex { pos: -100000.0, axis: 0 },
-    AxisVertex { pos: 100000.0, axis: 0 },
-    AxisVertex { pos: -100000.0, axis: 1 },
-    AxisVertex { pos: 100000.0, axis: 1 },
-    AxisVertex { pos: -100000.0, axis: 2 },
-    AxisVertex { pos: 100000.0, axis: 2 },
+    AxisVertex { pos: -f32::MAX, axis: 0 },
+    AxisVertex { pos: f32::MAX, axis: 0 },
+    AxisVertex { pos: -f32::MAX, axis: 1 },
+    AxisVertex { pos: f32::MAX, axis: 1 },
+    AxisVertex { pos: -f32::MAX, axis: 2 },
+    AxisVertex { pos: f32::MAX, axis: 2 },
 ];
 
 
@@ -91,7 +91,7 @@ impl AxisRenderer {
             topology: wgpu::PrimitiveTopology::LineList,
             strip_index_format: None,
             front_face: wgpu::FrontFace::Ccw,
-            cull_mode: Some(wgpu::Face::Back),
+            cull_mode: None,
             polygon_mode: wgpu::PolygonMode::Fill,
             unclipped_depth: false,
             conservative: false,
@@ -105,7 +105,7 @@ impl AxisRenderer {
         });
 
         // Build the pipeline, and, therefor, self
-        Self { vertices, pipeline: Pipeline::new("triangle diffuse renderer", device, cam_bind_group_layout, None, vstate, fstate, pstate) }
+        Self { vertices, pipeline: Pipeline::new("triangle diffuse renderer", device, cam_bind_group_layout, None, None, vstate, fstate, pstate) }
     }
 }
 
@@ -115,6 +115,6 @@ impl AxisRenderer {
     pub fn record_on(&self, pass: &mut wgpu::RenderPass<'_>) {
         self.pipeline.record_on(pass);
         pass.set_vertex_buffer(0, self.vertices.slice(..));
-        pass.draw(0..6, 0..1);
+        pass.draw(0..VERTICES.len() as u32, 0..1);
     }
 }
