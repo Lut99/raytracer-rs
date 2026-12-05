@@ -9,7 +9,7 @@
 use math::fty;
 use wgpu::util::DeviceExt;
 
-use super::{Deg, Interval, Mat4, Rad, Vec3};
+use super::{Deg, Interval, Mat4, Rad, Vec3, Vec4};
 
 
 /***** HELPER FUNCTIONS *****/
@@ -17,19 +17,6 @@ use super::{Deg, Interval, Mat4, Rad, Vec3};
 pub fn cotan(x: fty) -> fty {
     let x2 = 2.0 * x;
     -x2.sin() / (x2.cos() - 1.0)
-}
-
-
-
-
-
-/***** AUXILLARY *****/
-/// A bytemuck-safe version of the [`Camera`]'s
-/// [view projection matrix](Camera::build_view_proj_mat4()).
-#[derive(Clone, Copy, Debug, bytemuck::NoUninit)]
-#[repr(C)]
-pub struct CameraViewProjMat4 {
-    view_proj: [[f32; 4]; 4],
 }
 
 
@@ -88,7 +75,7 @@ impl Camera {
     ///
     /// # Returns
     /// A 4D matrix that represents the current cammera.
-    pub fn build_view_proj_mat4(&self) -> Mat4 { Mat4::OPENGL_TO_WGPU * self.build_proj_mat4() * self.build_view_mat4() }
+    pub fn build_view_proj_mat4(&self) -> Mat4 { Mat4::OPENGL_TO_WGPU.matmul(self.build_proj_mat4()).matmul(self.build_view_mat4()) }
 
     /// Builds a view matrix that moves & rotates the entire scene in accordance with the camera's
     /// position.
@@ -102,12 +89,12 @@ impl Camera {
         let s = f.cross(self.up).unit();
         let u = s.cross(f);
         #[cfg_attr(rustfmt, rustfmt_skip)]
-        Mat4([
-            [ s.x,  s.y,  s.z, -self.lookfrom.dot(s)],
-            [ u.x,  u.y,  u.z, -self.lookfrom.dot(u)],
-            [-f.x, -f.y, -f.z,  self.lookfrom.dot(f)],
-            [ 0.0,  0.0,  0.0,  1.0                 ],
-        ])
+        Mat4::new(
+            Vec4::new( s.x,  s.y,  s.z, -self.lookfrom.dot(s)),
+            Vec4::new( u.x,  u.y,  u.z, -self.lookfrom.dot(u)),
+            Vec4::new(-f.x, -f.y, -f.z,  self.lookfrom.dot(f)),
+            Vec4::new( 0.0,  0.0,  0.0,  1.0                 ),
+        )
     }
 
     /// Builds a projection matrix that flattens the 3D space to 2D.
@@ -119,29 +106,17 @@ impl Camera {
         let angle: Rad = self.vfov.into();
         let f = cotan(angle.as_fty() / 2.0);
         #[cfg_attr(rustfmt, rustfmt_skip)]
-        Mat4([
-            [f / self.aspect, 0.0,  0.0,                                                           0.0                                                                ],
-            [0.0,             f,    0.0,                                                           0.0                                                                ],
-            [0.0,             0.0,  (self.z.max() + self.z.min()) / (self.z.min() - self.z.max()), (2.0 * self.z.max() * self.z.min()) / (self.z.min() - self.z.max())],
-            [0.0,             0.0, -1.0,                                                           0.0                                                                ],
-        ])
+        Mat4::new(
+            Vec4::new(f / self.aspect, 0.0,  0.0,                                                           0.0                                                                ),
+            Vec4::new(0.0,             f,    0.0,                                                           0.0                                                                ),
+            Vec4::new(0.0,             0.0,  (self.z.max() + self.z.min()) / (self.z.min() - self.z.max()), (2.0 * self.z.max() * self.z.min()) / (self.z.min() - self.z.max())),
+            Vec4::new(0.0,             0.0, -1.0,                                                           0.0                                                                ),
+        )
     }
 }
 
 // GPU
 impl Camera {
-    fn _build_raw_proj_view_mat4(&self) -> [[f32; 4]; 4] {
-        // NOTE: We do this transposed because our matrix representation is transposed from what
-        // WGPU expects.
-        let view_proj = self.build_view_proj_mat4().0;
-        [
-            [view_proj[0][0] as f32, view_proj[1][0] as f32, view_proj[2][0] as f32, view_proj[3][0] as f32],
-            [view_proj[0][1] as f32, view_proj[1][1] as f32, view_proj[2][1] as f32, view_proj[3][1] as f32],
-            [view_proj[0][2] as f32, view_proj[1][2] as f32, view_proj[2][2] as f32, view_proj[3][2] as f32],
-            [view_proj[0][3] as f32, view_proj[1][3] as f32, view_proj[2][3] as f32, view_proj[3][3] as f32],
-        ]
-    }
-
     /// Loads GPU resources for this camera's matrix.
     ///
     /// The resources are loaded as a uniform buffer, with bind group layouts.
@@ -152,13 +127,7 @@ impl Camera {
         // Build the view projection matrix
         // NOTE: We do this transposed because our matrix representation is transposed from what
         // WGPU expects.
-        let view_proj = self.build_view_proj_mat4().0;
-        let view_proj: [[f32; 4]; 4] = [
-            [view_proj[0][0] as f32, view_proj[1][0] as f32, view_proj[2][0] as f32, view_proj[3][0] as f32],
-            [view_proj[0][1] as f32, view_proj[1][1] as f32, view_proj[2][1] as f32, view_proj[3][1] as f32],
-            [view_proj[0][2] as f32, view_proj[1][2] as f32, view_proj[2][2] as f32, view_proj[3][2] as f32],
-            [view_proj[0][3] as f32, view_proj[1][3] as f32, view_proj[2][3] as f32, view_proj[3][3] as f32],
-        ];
+        let view_proj = self.build_view_proj_mat4().transpose().as_f32();
 
         // Create the buffer
         let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -195,7 +164,7 @@ impl Camera {
         let Some((buf, _, _)) = &self.gpu else { panic!("Cannot call Camera::sync_gpu() before calling Camera::load_gpu()") };
 
         // Build the view projection matrix & update the buffer with it
-        let view_proj = self._build_raw_proj_view_mat4();
+        let view_proj = self.build_view_proj_mat4().transpose().as_f32();
         queue.write_buffer(buf, 0, bytemuck::cast_slice(std::slice::from_ref(&view_proj)));
     }
 
@@ -239,10 +208,10 @@ mod tests {
     #[inline]
     const fn mat4_to_matrix4(mat: Mat4) -> Matrix4<fty> {
         Matrix4 {
-            x: Vector4 { x: mat.0[0][0], y: mat.0[1][0], z: mat.0[2][0], w: mat.0[3][0] },
-            y: Vector4 { x: mat.0[0][1], y: mat.0[1][1], z: mat.0[2][1], w: mat.0[3][1] },
-            z: Vector4 { x: mat.0[0][2], y: mat.0[1][2], z: mat.0[2][2], w: mat.0[3][2] },
-            w: Vector4 { x: mat.0[0][3], y: mat.0[1][3], z: mat.0[2][3], w: mat.0[3][3] },
+            x: Vector4 { x: mat.x.x, y: mat.y.x, z: mat.z.x, w: mat.w.x },
+            y: Vector4 { x: mat.x.y, y: mat.y.y, z: mat.z.y, w: mat.w.y },
+            z: Vector4 { x: mat.x.z, y: mat.y.z, z: mat.z.z, w: mat.w.z },
+            w: Vector4 { x: mat.x.w, y: mat.y.w, z: mat.z.w, w: mat.w.w },
         }
     }
 

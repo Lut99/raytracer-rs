@@ -1,12 +1,5 @@
-//  VEC 3.rs
+//  VECTOR 3D.rs
 //    by Lut99
-//
-//  Created:
-//    27 Apr 2023, 13:27:44
-//  Last edited:
-//    06 May 2023, 11:21:40
-//  Auto updated?
-//    Yes
 //
 //  Description:
 //!   Implements the [`Vec3`] class (and related) that we can use for 3D
@@ -23,7 +16,69 @@ use serde::ser::{SerializeTuple as _, Serializer};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-use super::fty;
+use crate::fty;
+
+
+/***** HELPER MACROS *****/
+macro_rules! op_impl {
+    ($trait:ident, $op:tt, $op_mut:tt) => {
+        ::paste::paste! {
+            impl Vec3 {
+                #[doc = concat!("Constant evaluation of `", stringify!($op), "`.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake>](self, other: Self) -> Self { Self::new(self.x $op other.x, self.y $op other.y, self.z $op other.z) }
+
+                #[doc = concat!("Constant, in-place evaluation of `", stringify!($op), "`.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake _mut>](&mut self, other: Self) -> &mut Self {
+                    self.x $op_mut other.x;
+                    self.y $op_mut other.y;
+                    self.z $op_mut other.z;
+                    self
+                }
+
+                #[doc = concat!("Constant evaluation of `", stringify!($op), "` with a constant.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake _f>](self, other: fty) -> Self { Self::new(self.x $op other, self.y $op other, self.z $op other) }
+
+                #[doc = concat!("Constant, in-place evaluation of `", stringify!($op), "` with a constant.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake _f_mut>](&mut self, other: fty) -> &mut Self {
+                    self.x $op_mut other;
+                    self.y $op_mut other;
+                    self.z $op_mut other;
+                    self
+                }
+            }
+            impl $trait<Self> for Vec3 {
+                type Output = Self;
+                #[inline(always)]
+                fn [<$trait:snake>](self, other: Self) -> Self { self.[<$trait:snake>](other) }
+            }
+            impl [<$trait Assign>]<Self> for Vec3 {
+                #[inline(always)]
+                fn [<$trait:snake _assign>](&mut self, other: Self) { self.[<$trait:snake _mut>](other); }
+            }
+            impl $trait<fty> for Vec3 {
+                type Output = Self;
+                #[inline(always)]
+                fn [<$trait:snake>](self, other: fty) -> Self { self.[<$trait:snake _f>](other) }
+            }
+            impl [<$trait Assign>]<fty> for Vec3 {
+                #[inline(always)]
+                fn [<$trait:snake _assign>](&mut self, other: fty) { self.[<$trait:snake _f_mut>](other); }
+            }
+            impl $trait<Vec3> for fty {
+                type Output = Vec3;
+                #[inline(always)]
+                fn [<$trait:snake>](self, other: Vec3) -> Vec3 { Vec3::new(self $op other.x, self $op other.y, self $op other.z) }
+            }
+        }
+    };
+}
+
+
+
 
 
 /***** LIBRARY *****/
@@ -61,39 +116,7 @@ impl Vec3 {
     /// # Returns
     /// A new instance of Self with only 0's in it.
     #[inline]
-    pub const fn zeroes() -> Self { Self { x: 0.0, y: 0.0, z: 0.0 } }
-}
-
-// Facts
-impl Vec3 {
-    /// Returns whether this Vec3 is _nearly_ zero.
-    ///
-    /// This is used to "round off" the last bit of color, and as such, only useful for
-    /// floating-point numbers.
-    ///
-    /// # Returns
-    /// True if every component of this vector is below `1e-8`, or false if any of them isn't.
-    #[inline]
-    pub fn is_nearly_zero(&self) -> bool { self.x.abs() < 1e-8 && self.y.abs() < 1e-8 && self.z.abs() < 1e-8 }
-
-    /// Computes the length of the vector.
-    ///
-    /// If you plan to square the length later anyway, consider using [`Vec3::length2()`] instead.
-    ///
-    /// # Returns
-    /// The mathmatical length of this vector.
-    #[inline]
-    pub fn length(&self) -> fty { self.length2().sqrt() }
-
-    /// Computes the length of the vector, but still squared.
-    ///
-    /// Use this is if you plan to square the length later anyway. Else, consider using
-    /// [`Vec3::length()`] instead.
-    ///
-    /// # Returns
-    /// The mathmatical length of this vector to the power of two.
-    #[inline]
-    pub fn length2(&self) -> fty { self.x * self.x + self.y * self.y + self.z * self.z }
+    pub const fn zeroes() -> Self { Self::new(0.0, 0.0, 0.0) }
 }
 
 // Custom ops
@@ -129,239 +152,62 @@ impl Vec3 {
     pub const fn cross(self, other: Self) -> Self {
         Vec3 { x: self.y * other.z - self.z * other.y, y: self.z * other.x - self.x * other.z, z: self.x * other.y - self.y * other.x }
     }
+
+
+
+    /// Returns whether this Vec3 is _nearly_ zero.
+    ///
+    /// This is used to "round off" the last bit of color, and as such, only useful for
+    /// floating-point numbers.
+    ///
+    /// # Returns
+    /// True if every component of this vector is below `1e-8`, or false if any of them isn't.
+    #[inline]
+    pub const fn is_nearly_zero(&self) -> bool { self.x.abs() < 1e-8 && self.y.abs() < 1e-8 && self.z.abs() < 1e-8 }
+
+    /// Computes the length of the vector.
+    ///
+    /// If you plan to square the length later anyway, consider using [`Vec3::length2()`] instead.
+    ///
+    /// # Returns
+    /// The mathmatical length of this vector.
+    #[inline]
+    pub fn length(&self) -> fty { self.length2().sqrt() }
+
+    /// Computes the length of the vector, but still squared.
+    ///
+    /// Use this is if you plan to square the length later anyway. Else, consider using
+    /// [`Vec3::length()`] instead.
+    ///
+    /// # Returns
+    /// The mathmatical length of this vector to the power of two.
+    #[inline]
+    pub const fn length2(&self) -> fty { self.x * self.x + self.y * self.y + self.z * self.z }
 }
 
 // Std ops
+impl Vec3 {
+    /// Constant evaluation of arithmetic negation.
+    #[inline(always)]
+    pub const fn neg(self) -> Self { Self { x: -self.x, y: -self.y, z: -self.z } }
+}
 impl Neg for Vec3 {
     type Output = Self;
 
     #[inline]
-    fn neg(self) -> Self::Output { Self { x: -self.x, y: -self.y, z: -self.z } }
+    fn neg(self) -> Self::Output { self.neg() }
 }
 
-impl Vec3 {
-    /// Adds two vectors together in `const` time.
-    #[inline(always)]
-    pub const fn add(self, rhs: Self) -> Self { Self { x: self.x + rhs.x, y: self.y + rhs.y, z: self.z + rhs.z } }
-
-    /// Adds a constant to a vector in `const` time.
-    #[inline(always)]
-    pub const fn add_f(self, rhs: fty) -> Self { Self { x: self.x + rhs, y: self.y + rhs, z: self.z + rhs } }
-
-    /// Adds another vector to this vector in `const` time.
-    #[inline(always)]
-    pub const fn add_mut(&mut self, rhs: Self) -> &mut Self {
-        self.x += rhs.x;
-        self.y += rhs.y;
-        self.z += rhs.z;
-        self
-    }
-
-    /// Adds a constant to this vector in `const` time.
-    #[inline(always)]
-    pub const fn add_f_mut(&mut self, rhs: fty) -> &mut Self {
-        self.x += rhs;
-        self.y += rhs;
-        self.z += rhs;
-        self
-    }
-
-
-    /// Subtracts two vectors together in `const` time.
-    #[inline(always)]
-    pub const fn sub(self, rhs: Self) -> Self { Self { x: self.x - rhs.x, y: self.y - rhs.y, z: self.z - rhs.z } }
-
-    /// Subtracts a constant from a vector in `const` time.
-    #[inline(always)]
-    pub const fn sub_f(self, rhs: fty) -> Self { Self { x: self.x - rhs, y: self.y - rhs, z: self.z - rhs } }
-
-    /// Subtracts another vector from this vector in `const` time.
-    #[inline(always)]
-    pub const fn sub_mut(&mut self, rhs: Self) -> &mut Self {
-        self.x -= rhs.x;
-        self.y -= rhs.y;
-        self.z -= rhs.z;
-        self
-    }
-
-    /// Subtracts a constant from this vector in `const` time.
-    #[inline(always)]
-    pub const fn sub_f_mut(&mut self, rhs: fty) -> &mut Self {
-        self.x -= rhs;
-        self.y -= rhs;
-        self.z -= rhs;
-        self
-    }
-
-
-    /// Multiplies two vectors together in `const` time.
-    #[inline(always)]
-    pub const fn mul(self, rhs: Self) -> Self { Self { x: self.x * rhs.x, y: self.y * rhs.y, z: self.z * rhs.z } }
-
-    /// Multiplies a constant to a vector in `const` time.
-    #[inline(always)]
-    pub const fn mul_f(self, rhs: fty) -> Self { Self { x: self.x * rhs, y: self.y * rhs, z: self.z * rhs } }
-
-    /// Multiplies another vector to this vector in `const` time.
-    #[inline(always)]
-    pub const fn mul_mut(&mut self, rhs: Self) -> &mut Self {
-        self.x *= rhs.x;
-        self.y *= rhs.y;
-        self.z *= rhs.z;
-        self
-    }
-
-    /// Multiplies a constant with this vector in `const` time.
-    #[inline(always)]
-    pub const fn mul_f_mut(&mut self, rhs: fty) -> &mut Self {
-        self.x *= rhs;
-        self.y *= rhs;
-        self.z *= rhs;
-        self
-    }
-
-
-    /// Divides two vectors together in `const` time.
-    #[inline(always)]
-    pub const fn div(self, rhs: Self) -> Self { Self { x: self.x / rhs.x, y: self.y / rhs.y, z: self.z / rhs.z } }
-
-    /// Divides a vector by a constant in `const` time.
-    #[inline(always)]
-    pub const fn div_f(self, rhs: fty) -> Self { Self { x: self.x / rhs, y: self.y / rhs, z: self.z / rhs } }
-
-    /// Divides this vector by another vector in `const` time.
-    #[inline(always)]
-    pub const fn div_mut(&mut self, rhs: Self) -> &mut Self {
-        self.x /= rhs.x;
-        self.y /= rhs.y;
-        self.z /= rhs.z;
-        self
-    }
-
-    /// Divides this vector by a constant in `const` time.
-    #[inline(always)]
-    pub const fn div_f_mut(&mut self, rhs: fty) -> &mut Self {
-        self.x /= rhs;
-        self.y /= rhs;
-        self.z /= rhs;
-        self
-    }
-}
-impl Add for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn add(self, rhs: Self) -> Self::Output { self.add(rhs) }
-}
-impl AddAssign for Vec3 {
-    #[inline]
-    fn add_assign(&mut self, rhs: Self) { self.add_mut(rhs); }
-}
-impl Sub for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn sub(self, rhs: Self) -> Self::Output { self.sub(rhs) }
-}
-impl SubAssign for Vec3 {
-    #[inline]
-    fn sub_assign(&mut self, rhs: Self) { self.sub_mut(rhs); }
-}
-impl Mul for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn mul(self, rhs: Self) -> Self::Output { self.mul(rhs) }
-}
-impl MulAssign for Vec3 {
-    #[inline]
-    fn mul_assign(&mut self, rhs: Self) { self.mul_mut(rhs); }
-}
-impl Div for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn div(self, rhs: Self) -> Self::Output { self.div(rhs) }
-}
-impl DivAssign for Vec3 {
-    #[inline]
-    fn div_assign(&mut self, rhs: Self) { self.div_mut(rhs); }
-}
-
-impl Add<fty> for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn add(self, rhs: fty) -> Self::Output { self.add_f(rhs) }
-}
-impl AddAssign<fty> for Vec3 {
-    #[inline]
-    fn add_assign(&mut self, rhs: fty) {
-        self.x += rhs;
-        self.y += rhs;
-        self.z += rhs;
-    }
-}
-impl Sub<fty> for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn sub(self, rhs: fty) -> Self::Output { self.sub_f(rhs) }
-}
-impl SubAssign<fty> for Vec3 {
-    #[inline]
-    fn sub_assign(&mut self, rhs: fty) { self.sub_f_mut(rhs); }
-}
-impl Mul<fty> for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn mul(self, rhs: fty) -> Self::Output { self.mul_f(rhs) }
-}
-impl MulAssign<fty> for Vec3 {
-    #[inline]
-    fn mul_assign(&mut self, rhs: fty) { self.mul_f_mut(rhs); }
-}
-impl Div<fty> for Vec3 {
-    type Output = Self;
-
-    #[inline]
-    fn div(self, rhs: fty) -> Self::Output { self.div_f(rhs) }
-}
-impl DivAssign<fty> for Vec3 {
-    #[inline]
-    fn div_assign(&mut self, rhs: fty) { self.div_f_mut(rhs); }
-}
-
-impl Add<Vec3> for fty {
-    type Output = Vec3;
-
-    #[inline]
-    fn add(self, rhs: Vec3) -> Self::Output { Vec3 { x: self + rhs.x, y: self + rhs.y, z: self + rhs.z } }
-}
-impl Sub<Vec3> for fty {
-    type Output = Vec3;
-
-    #[inline]
-    fn sub(self, rhs: Vec3) -> Self::Output { Vec3 { x: self - rhs.x, y: self - rhs.y, z: self - rhs.z } }
-}
-impl Mul<Vec3> for fty {
-    type Output = Vec3;
-
-    #[inline]
-    fn mul(self, rhs: Vec3) -> Self::Output { Vec3 { x: self * rhs.x, y: self * rhs.y, z: self * rhs.z } }
-}
-impl Div<Vec3> for fty {
-    type Output = Vec3;
-
-    #[inline]
-    fn div(self, rhs: Vec3) -> Self::Output { Vec3 { x: self / rhs.x, y: self / rhs.y, z: self / rhs.z } }
-}
+op_impl!(Add, +, +=);
+op_impl!(Sub, -, -=);
+op_impl!(Mul, *, *=);
+op_impl!(Div, /, /=);
 
 impl Index<usize> for Vec3 {
     type Output = fty;
 
     #[inline]
+    #[track_caller]
     fn index(&self, index: usize) -> &Self::Output {
         match index {
             0 => &self.x,
@@ -375,6 +221,7 @@ impl Index<usize> for Vec3 {
 }
 impl IndexMut<usize> for Vec3 {
     #[inline]
+    #[track_caller]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
         match index {
             0 => &mut self.x,

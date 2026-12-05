@@ -6,19 +6,105 @@
 //!   [`Vec3`](super::Vec3).
 //
 
-use std::ops::{Index, IndexMut, Mul, MulAssign};
+use std::fmt::{Display, Formatter, Result as FResult};
+use std::ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Neg, Sub, SubAssign};
 
-use super::fty;
+#[cfg(feature = "serde")]
+use serde::de::{self, Visitor};
+#[cfg(feature = "serde")]
+use serde::ser::SerializeTuple as _;
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::fty;
+use crate::vec4::Vec4;
+
+
+/***** HELPER MACROS *****/
+macro_rules! op_impl {
+    ($trait:ident, $op:tt) => {
+        ::paste::paste! {
+            impl Mat4 {
+                #[doc = concat!("Constant evaluation of `", stringify!($op), "`.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake>](self, other: Self) -> Self {
+                    Self::new(self.x.[<$trait:snake>](other.x), self.y.[<$trait:snake>](other.y), self.z.[<$trait:snake>](other.z), self.w.[<$trait:snake>](other.w))
+                }
+
+                #[doc = concat!("Constant, in-place evaluation of `", stringify!($op), "`.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake _mut>](&mut self, other: Self) -> &mut Self {
+                    self.x.[<$trait:snake _mut>](other.x);
+                    self.y.[<$trait:snake _mut>](other.y);
+                    self.z.[<$trait:snake _mut>](other.z);
+                    self.w.[<$trait:snake _mut>](other.w);
+                    self
+                }
+
+                #[doc = concat!("Constant evaluation of `", stringify!($op), "` with a constant.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake _f>](self, other: fty) -> Self { Self::new(self.x.[<$trait:snake _f>](other), self.y.[<$trait:snake _f>](other), self.z.[<$trait:snake _f>](other), self.w.[<$trait:snake _f>](other)) }
+
+                #[doc = concat!("Constant, in-place evaluation of `", stringify!($op), "` with a constant.")]
+                #[inline(always)]
+                pub const fn [<$trait:snake _f_mut>](&mut self, other: fty) -> &mut Self {
+                    self.x.[<$trait:snake _f_mut>](other);
+                    self.y.[<$trait:snake _f_mut>](other);
+                    self.z.[<$trait:snake _f_mut>](other);
+                    self.w.[<$trait:snake _f_mut>](other);
+                    self
+                }
+            }
+            impl $trait<Self> for Mat4 {
+                type Output = Self;
+                #[inline(always)]
+                fn [<$trait:snake>](self, other: Self) -> Self { self.[<$trait:snake>](other) }
+            }
+            impl [<$trait Assign>]<Self> for Mat4 {
+                #[inline(always)]
+                fn [<$trait:snake _assign>](&mut self, other: Self) { self.[<$trait:snake _mut>](other); }
+            }
+            impl $trait<fty> for Mat4 {
+                type Output = Self;
+                #[inline(always)]
+                fn [<$trait:snake>](self, other: fty) -> Self { self.[<$trait:snake _f>](other) }
+            }
+            impl [<$trait Assign>]<fty> for Mat4 {
+                #[inline(always)]
+                fn [<$trait:snake _assign>](&mut self, other: fty) { self.[<$trait:snake _f_mut>](other); }
+            }
+            impl $trait<Mat4> for fty {
+                type Output = Mat4;
+                #[inline(always)]
+                fn [<$trait:snake>](self, other: Mat4) -> Mat4 { Mat4::new(self $op other.x, self $op other.y, self $op other.z, self $op other.w) }
+            }
+        }
+    };
+}
+
+
+
 
 
 /***** LIBRARY *****/
+/// A 4x4 matrix.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Mat4(pub [[fty; 4]; 4]);
+pub struct Mat4 {
+    /// The first row of the matrix.
+    pub x: Vec4,
+    /// The second row of the matrix.
+    pub y: Vec4,
+    /// The third row of the matrix.
+    pub z: Vec4,
+    /// The fourth row of the matrix.
+    pub w: Vec4,
+}
 
 // Constants
 impl Mat4 {
     /// The default matrix we use to go from OpenGL's coordinate system to WGPU's coordinate system
-    pub const OPENGL_TO_WGPU: Self = Self([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 0.5, 0.5], [0.0, 0.0, 0.0, 1.0]]);
+    pub const OPENGL_TO_WGPU: Self =
+        Self::new(Vec4::new(1.0, 0.0, 0.0, 0.0), Vec4::new(0.0, 1.0, 0.0, 0.0), Vec4::new(0.0, 0.0, 0.5, 0.5), Vec4::new(0.0, 0.0, 0.0, 1.0));
 }
 
 // Constructors
@@ -27,88 +113,268 @@ impl Default for Mat4 {
     fn default() -> Self { Self::zeroes() }
 }
 impl Mat4 {
+    /// Constructor for the Mat4.
+    ///
+    /// # Arguments
+    /// - `x`: The first row.
+    /// - `y`: The second row.
+    /// - `z`: The third row.
+    /// - `w`: The fourth row.
+    ///
+    /// # Returns
+    /// A new instance of Self with the given values.
+    #[inline(always)]
+    pub const fn new(x: Vec4, y: Vec4, z: Vec4, w: Vec4) -> Self { Self { x, y, z, w } }
+
     /// Constructor for the Vec3 that initializes it to all-zeroes.
     ///
     /// # Returns
     /// A new instance of Self with only 0's in it.
     #[inline]
-    pub const fn zeroes() -> Self { Self([[0.0; 4]; 4]) }
+    pub const fn zeroes() -> Self { Self::new(Vec4::zeroes(), Vec4::zeroes(), Vec4::zeroes(), Vec4::zeroes()) }
 }
 
-// Ops
-impl Mul for Mat4 {
-    type Output = Self;
+// Custom ops
+impl Mat4 {
+    /// Transposes the matrix.
+    ///
+    /// # Returns
+    /// A new Mat4 with the value of `self` but transposed.
+    #[inline(always)]
+    pub const fn transpose(self) -> Self {
+        let mut res = self;
+        res.transpose_mut();
+        res
+    }
 
+    /// Transposes the matrix in-place.
+    ///
+    /// # Returns
+    /// A new Mat4 with the value of `self` but transposed.
     #[inline]
-    fn mul(self, rhs: Self) -> Self {
-        let mut res = [[0.0; 4]; 4];
-        for i in 0..4 {
-            for j in 0..4 {
-                for k in 0..4 {
-                    res[i][j] += self.0[i][k] * rhs.0[k][j];
-                }
-            }
-        }
-        Self(res)
+    pub const fn transpose_mut(&mut self) {
+        std::mem::swap(&mut self.x.y, &mut self.y.x);
+        std::mem::swap(&mut self.x.z, &mut self.z.x);
+        std::mem::swap(&mut self.x.w, &mut self.w.x);
+        std::mem::swap(&mut self.y.z, &mut self.z.y);
+        std::mem::swap(&mut self.y.w, &mut self.w.y);
+        std::mem::swap(&mut self.z.w, &mut self.w.z);
+    }
+
+    /// Does matrix multiplication.
+    ///
+    /// # Arguments
+    /// - `other`: The righthand-side of the computation.
+    ///
+    /// # Returns
+    /// A new Mat4 with the value of `self matmul other`.
+    #[inline]
+    pub fn matmul(self, other: Self) -> Self {
+        let mut res = Self::zeroes();
+        res.x.x += self.x.x * other.x.x + self.x.y * other.y.x + self.x.z * other.z.x + self.x.w * other.w.x;
+        res.x.y += self.x.x * other.x.y + self.x.y * other.y.y + self.x.z * other.z.y + self.x.w * other.w.y;
+        res.x.z += self.x.x * other.x.z + self.x.y * other.y.z + self.x.z * other.z.z + self.x.w * other.w.z;
+        res.x.w += self.x.x * other.x.w + self.x.y * other.y.w + self.x.z * other.z.w + self.x.w * other.w.w;
+        res.y.x += self.y.x * other.x.x + self.y.y * other.y.x + self.y.z * other.z.x + self.y.w * other.w.x;
+        res.y.y += self.y.x * other.x.y + self.y.y * other.y.y + self.y.z * other.z.y + self.y.w * other.w.y;
+        res.y.z += self.y.x * other.x.z + self.y.y * other.y.z + self.y.z * other.z.z + self.y.w * other.w.z;
+        res.y.w += self.y.x * other.x.w + self.y.y * other.y.w + self.y.z * other.z.w + self.y.w * other.w.w;
+        res.z.x += self.z.x * other.x.x + self.z.y * other.y.x + self.z.z * other.z.x + self.z.w * other.w.x;
+        res.z.y += self.z.x * other.x.y + self.z.y * other.y.y + self.z.z * other.z.y + self.z.w * other.w.y;
+        res.z.z += self.z.x * other.x.z + self.z.y * other.y.z + self.z.z * other.z.z + self.z.w * other.w.z;
+        res.z.w += self.z.x * other.x.w + self.z.y * other.y.w + self.z.z * other.z.w + self.z.w * other.w.w;
+        res.w.x += self.w.x * other.x.x + self.w.y * other.y.x + self.w.z * other.z.x + self.w.w * other.w.x;
+        res.w.y += self.w.x * other.x.y + self.w.y * other.y.y + self.w.z * other.z.y + self.w.w * other.w.y;
+        res.w.z += self.w.x * other.x.z + self.w.y * other.y.z + self.w.z * other.z.z + self.w.w * other.w.z;
+        res.w.w += self.w.x * other.x.w + self.w.y * other.y.w + self.w.z * other.z.w + self.w.w * other.w.w;
+        res
+    }
+
+
+
+    /// Returns whether this Vec3 is _nearly_ zero.
+    ///
+    /// This is used to "round off" the last bit of color, and as such, only useful for
+    /// floating-point numbers.
+    ///
+    /// # Returns
+    /// True if every component of this vector is below `1e-8`, or false if any of them isn't.
+    #[inline]
+    pub const fn is_nearly_zero(&self) -> bool {
+        self.x.is_nearly_zero() && self.y.is_nearly_zero() && self.z.is_nearly_zero() && self.w.is_nearly_zero()
     }
 }
-impl MulAssign for Mat4 {
-    #[inline]
-    fn mul_assign(&mut self, rhs: Self) { *self = self.mul(rhs); }
+
+// Std ops
+impl Mat4 {
+    /// Constant evaluation of arithmetic negation.
+    #[inline(always)]
+    pub const fn neg(self) -> Self { Self::new(self.x.neg(), self.y.neg(), self.z.neg(), self.w.neg()) }
 }
+impl Neg for Mat4 {
+    type Output = Self;
+
+    #[inline(always)]
+    fn neg(self) -> Self::Output { self.neg() }
+}
+
+op_impl!(Add, +);
+op_impl!(Sub, -);
+op_impl!(Mul, *);
+op_impl!(Div, /);
+
 impl Index<usize> for Mat4 {
-    type Output = fty;
+    type Output = Vec4;
 
     #[inline]
     #[track_caller]
     fn index(&self, index: usize) -> &Self::Output {
-        if index > 15 {
-            panic!("An index of {index} is out-of-bounds for a 4x4 matrix")
+        match index {
+            0 => &self.x,
+            1 => &self.y,
+            2 => &self.z,
+            3 => &self.w,
+            i => {
+                panic!("Index '{i}' is out-of-range for Mat4");
+            },
         }
-        let y = index / 4;
-        let x = index % 4;
-        &self.0[y][x]
     }
 }
 impl IndexMut<usize> for Mat4 {
     #[inline]
     #[track_caller]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
-        if index > 15 {
-            panic!("An index of {index} is out-of-bounds for a 4x4 matrix")
+        match index {
+            0 => &mut self.x,
+            1 => &mut self.y,
+            2 => &mut self.z,
+            3 => &mut self.w,
+            i => {
+                panic!("Index '{i}' is out-of-range for Mat4");
+            },
         }
-        let y = index / 4;
-        let x = index % 4;
-        &mut self.0[y][x]
     }
 }
-impl Index<(usize, usize)> for Mat4 {
-    type Output = fty;
 
-    /// NOTE: Indexes as (y, x)
-    #[inline]
-    #[track_caller]
-    fn index(&self, (y, x): (usize, usize)) -> &Self::Output {
-        if y > 3 {
-            panic!("A Y-coordinate of {y} is out-of-bounds for a 4x4 matrix")
-        }
-        if x > 3 {
-            panic!("A X-coordinate of {x} is out-of-bounds for a 4x4 matrix")
-        }
-        &self.0[y][x]
+// Formatting
+#[cfg(feature = "serde")]
+impl Serialize for Mat4 {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        // Start serializing it as a tuple
+        let mut tup = serializer.serialize_tuple(4)?;
+        tup.serialize_element(&self.x)?;
+        tup.serialize_element(&self.y)?;
+        tup.serialize_element(&self.z)?;
+        tup.serialize_element(&self.w)?;
+        tup.end()
     }
 }
-impl IndexMut<(usize, usize)> for Mat4 {
-    /// NOTE: Indexes as (y, x)
+#[cfg(feature = "serde")]
+impl<'de> Deserialize<'de> for Mat4 {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        /// Visitor for a Mat4
+        struct Mat4Visitor;
+        impl<'de> Visitor<'de> for Mat4Visitor {
+            type Value = Mat4;
+
+            #[inline]
+            fn expecting(&self, f: &mut Formatter) -> FResult { write!(f, "a 4D-vector") }
+
+            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+            where
+                A: de::SeqAccess<'de>,
+            {
+                // Parse four rows
+                let x: Vec4 = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(0, &self))?;
+                let y: Vec4 = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(1, &self))?;
+                let z: Vec4 = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(2, &self))?;
+                let w: Vec4 = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(3, &self))?;
+
+                // Construct the Mat4
+                Ok(Mat4 { x, y, z, w })
+            }
+        }
+
+        // Call the visitor
+        deserializer.deserialize_seq(Mat4Visitor)
+    }
+}
+impl Display for Mat4 {
     #[inline]
-    #[track_caller]
-    fn index_mut(&mut self, (y, x): (usize, usize)) -> &mut Self::Output {
-        if y > 3 {
-            panic!("A Y-coordinate of {y} is out-of-bounds for a 4x4 matrix")
-        }
-        if x > 3 {
-            panic!("A X-coordinate of {x} is out-of-bounds for a 4x4 matrix")
-        }
-        &mut self.0[y][x]
+    fn fmt(&self, f: &mut Formatter<'_>) -> FResult { write!(f, "({},{},{},{})", self.x, self.y, self.z, self.w) }
+}
+
+// Conversion
+#[cfg(feature = "rasterizer")]
+impl Mat4 {
+    /// Returns this matrix as a single-precision matrix.
+    #[inline(always)]
+    pub const fn as_f32(self) -> [[f32; 4]; 4] {
+        [
+            [self.x.x as f32, self.x.y as f32, self.x.z as f32, self.x.w as f32],
+            [self.y.x as f32, self.y.y as f32, self.y.z as f32, self.y.w as f32],
+            [self.z.x as f32, self.z.y as f32, self.z.z as f32, self.z.w as f32],
+            [self.w.x as f32, self.w.y as f32, self.w.z as f32, self.w.w as f32],
+        ]
+    }
+}
+impl From<[[fty; 4]; 4]> for Mat4 {
+    #[inline]
+    fn from(value: [[fty; 4]; 4]) -> Self {
+        let [x, y, z, w] = value;
+        Self::new(x.into(), y.into(), z.into(), w.into())
+    }
+}
+
+
+
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_mat4_transpose() {
+        let mat = Mat4::new(
+            Vec4::new(1.0, 2.0, 3.0, 4.0),
+            Vec4::new(5.0, 6.0, 7.0, 8.0),
+            Vec4::new(9.0, 10.0, 11.0, 12.0),
+            Vec4::new(13.0, 14.0, 15.0, 16.0),
+        );
+        assert_eq!(
+            mat.transpose(),
+            Mat4::new(
+                Vec4::new(1.0, 5.0, 9.0, 13.0),
+                Vec4::new(2.0, 6.0, 10.0, 14.0),
+                Vec4::new(3.0, 7.0, 11.0, 15.0),
+                Vec4::new(4.0, 8.0, 12.0, 16.0),
+            )
+        );
+    }
+
+    #[test]
+    fn test_mat4_matmul() {
+        let mat = Mat4::new(
+            Vec4::new(1.0, 2.0, 3.0, 4.0),
+            Vec4::new(5.0, 6.0, 7.0, 8.0),
+            Vec4::new(9.0, 10.0, 11.0, 12.0),
+            Vec4::new(13.0, 14.0, 15.0, 16.0),
+        );
+        assert_eq!(
+            mat.matmul(mat),
+            Mat4::new(
+                Vec4::new(90.0, 100.0, 110.0, 120.0),
+                Vec4::new(202.0, 228.0, 254.0, 280.0),
+                Vec4::new(314.0, 356.0, 398.0, 440.0),
+                Vec4::new(426.0, 484.0, 542.0, 600.0),
+            )
+        );
     }
 }

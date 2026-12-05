@@ -11,6 +11,7 @@ description = "The core math of `raytracer-rs` separated into a separate crate. 
 [dependencies]
 fastrand = { version = "2.4.0", default-features = false, features = ["std"], optional = true }
 image = { version = "0.25.0", default-features = false, optional = true }
+paste = "1.0.0"
 serde = { version = "1.0.0", default-features = false, features = ["derive"], optional = true }
 
 

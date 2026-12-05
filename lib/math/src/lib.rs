@@ -14,6 +14,7 @@ mod mat4;
 pub mod random;
 mod rotation;
 mod vec3;
+mod vec4;
 
 // Exports
 pub use color::Color;
@@ -22,6 +23,7 @@ pub use interval::Interval;
 pub use mat4::Mat4;
 pub use rotation::{Deg, Rad};
 pub use vec3::Vec3;
+pub use vec4::Vec4;
 
 
 /***** TYPES *****/
