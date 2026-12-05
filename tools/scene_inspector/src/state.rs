@@ -9,9 +9,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use log::{debug, info};
-use math::fty;
 use raytracer::specifications::scene::SceneFile;
 use thiserror::Error;
+use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::KeyCode;
 use winit::window::Window;
@@ -98,6 +98,8 @@ pub struct State {
     is_surface_configured: bool,
     /// Last time an update occurred.
     last_update: Instant,
+    /// Current mouse press state.
+    is_mouse_pressed: bool,
 }
 
 // Constructors
@@ -186,8 +188,8 @@ impl State {
         // Load the camera
         debug!(target: "State::new", "Creating new Camera...");
         let mut cam = Camera::new(
+            (config.width, config.height),
             45.0,
-            config.width as fty / config.height as fty,
             Interval::new(0.1, 100.0),
             Vec3::new(0.0, 1.0, 2.0),
             Vec3::new(0.0, 0.0, 0.0),
@@ -212,6 +214,7 @@ impl State {
             world,
             is_surface_configured: false,
             last_update: Instant::now(),
+            is_mouse_pressed: false,
         })
     }
 }
@@ -237,6 +240,40 @@ impl State {
         }
     }
 
+    /// Handles mouse presses.
+    ///
+    /// # Arguments
+    /// - `event_loop`: The [`ActiveEventLoop`] that we can use to communicate with the rest of
+    ///   the app.
+    /// - `button`: The pressed button.
+    /// - `state`: The [`MouseState`] that describes the update.
+    pub fn handle_mouse(&mut self, _event_loop: &ActiveEventLoop, button: MouseButton, state: ElementState) {
+        match button {
+            MouseButton::Left => self.is_mouse_pressed = state.is_pressed(),
+            _ => return,
+        }
+    }
+
+    /// Handles mouse moves.
+    ///
+    /// # Arguments
+    /// - `event_loop`: The [`ActiveEventLoop`] that we can use to communicate with the rest of
+    ///   the app.
+    /// - `delta`: The moved update of the mouse.
+    pub fn handle_mouse_move(&mut self, _event_loop: &ActiveEventLoop, delta: (f64, f64)) {
+        if self.is_mouse_pressed {
+            self.cam_controller.handle_mouse(delta.0, delta.1);
+        }
+    }
+
+    /// Handles mouse scrolls.
+    ///
+    /// # Arguments
+    /// - `event_loop`: The [`ActiveEventLoop`] that we can use to communicate with the rest of
+    ///   the app.
+    /// - `delta`: A [`MouseScrollDelta`] describing the move.
+    pub fn handle_mouse_scroll(&mut self, _event_loop: &ActiveEventLoop, delta: MouseScrollDelta) { self.cam_controller.handle_mouse_scroll(&delta); }
+
     /// Handles a resize of the internal window.
     ///
     /// # Arguments
@@ -255,7 +292,7 @@ impl State {
         self.is_surface_configured = true;
 
         // Also update the camera
-        self.world.cam.aspect = width as fty / height as fty;
+        self.world.cam.proj.resize((width, height));
         self.world.cam.sync_gpu(&self.queue);
     }
 

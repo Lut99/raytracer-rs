@@ -6,10 +6,9 @@
 //!   instead or rays ¯\_(ツ)_/¯
 //
 
-use math::fty;
 use wgpu::util::DeviceExt;
 
-use super::{Deg, Interval, Mat4, Rad, Vec3, Vec4};
+use super::{Deg, Interval, Mat4, Projection, Vec3, Vec4};
 
 
 /***** CONSTANTS *****/
@@ -24,15 +23,8 @@ pub const OPENGL_TO_WGPU: Mat4 =
 /***** LIBRARY *****/
 /// Represents a [`raytracer::math::Camera`] but for rasterization.
 pub struct Camera {
-    // Properties
-    /// Vertical Field-of-View
-    pub vfov:   Rad,
-    /// Aspect ratio.
-    pub aspect: fty,
-    /// The interval on which the Z-axis is rendered.
-    pub z:      Interval,
-
-    // Location
+    /// The projection takes care of projections.
+    pub proj:     Projection,
     /// The point where the camera is.
     pub lookfrom: Vec3,
     /// The point where the camera looks at.
@@ -50,8 +42,8 @@ impl Camera {
     /// Creates a new Camera based on the given position vectors.
     ///
     /// # Arguments
-    /// - `vfov`: The vertical Field-of-View for the camera.
-    /// - `aspect`: The aspect ratio of the camera.
+    /// - `dims`: The dimensions of the camera's viewport.
+    /// - `vfov`: The vertical Field-of-View for the camera, in degrees.
     /// - `z`: Determines what on the Z-axis is rendered, and what is trimmed.
     /// - `lookfrom`: The point where the camera is.
     /// - `lookat`: The point where the camera looks at.
@@ -60,8 +52,8 @@ impl Camera {
     /// # Returns
     /// A new Camera.
     #[inline]
-    pub fn new(vfov: impl Into<Deg>, aspect: fty, z: Interval, lookfrom: Vec3, lookat: Vec3, lookup: Vec3) -> Self {
-        Self { vfov: vfov.into().into(), aspect, z, lookfrom, lookat, lookup, gpu: None }
+    pub fn new(dims: (u32, u32), vfov: impl Into<Deg>, z: Interval, lookfrom: Vec3, lookat: Vec3, lookup: Vec3) -> Self {
+        Self { proj: Projection::new(dims, vfov.into(), z), lookfrom, lookat, lookup, gpu: None }
     }
 }
 
@@ -69,24 +61,18 @@ impl Camera {
 impl Camera {
     /// Builds a view-projection matrix that implemens the full camera.
     ///
-    /// Essentially combinese [`Camera::build_view_mat4()`] and [`Camera::build_proj_mat4()`].
+    /// Essentially combines [`Projection::mat4()`] and [`Camera::mat4()`].
     ///
     /// # Returns
     /// A 4D matrix that represents the current cammera.
-    pub fn build_view_proj_mat4(&self) -> Mat4 { Mat4::view_proj(self.aspect, self.vfov, self.z, self.lookfrom, self.lookat, self.lookup) }
+    pub fn view_proj_mat4(&self) -> Mat4 { self.proj.mat4().matmul(self.mat4()) }
 
     /// Builds a view matrix that moves & rotates the entire scene in accordance with the camera's
     /// position.
     ///
     /// # Returns
     /// A 4D matrix that represents the current camera's position & orientation.
-    pub fn build_view_mat4(&self) -> Mat4 { Mat4::view(self.lookfrom, self.lookat, self.lookup) }
-
-    /// Builds a projection matrix that flattens the 3D space to 2D.
-    ///
-    /// # Returns
-    /// A 4D matrix that represents the current camera's depth properties.
-    pub fn build_proj_mat4(&self) -> Mat4 { Mat4::proj(self.aspect, self.vfov, self.z) }
+    pub fn mat4(&self) -> Mat4 { Mat4::view(self.lookfrom, self.lookat, self.lookup) }
 }
 
 // GPU
@@ -95,7 +81,7 @@ impl Camera {
     fn _build_view_proj_mat4(&self) -> [[f32; 4]; 4] {
         // NOTE: We do this transposed because our matrix representation is transposed from what
         // WGPU expects.
-        OPENGL_TO_WGPU.matmul(self.build_view_proj_mat4()).transpose().as_f32()
+        OPENGL_TO_WGPU.matmul(self.view_proj_mat4()).transpose().as_f32()
     }
 
     /// Loads GPU resources for this camera's matrix.

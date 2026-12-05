@@ -13,12 +13,12 @@ use crate::math::{AABB, Deg, Rad, Ray, Vec3, fty};
 
 
 /***** HELPER FUNCTIONS *****/
-/// Rotates a vector around the Y-axis.
+/// Rotates a vector around the X-axis.
 #[inline]
 fn rotate_x(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
     Vec3::new(vec.x, cos_theta.as_fty() * vec.y - sin_theta.as_fty() * vec.z, sin_theta.as_fty() * vec.y + cos_theta.as_fty() * vec.z)
 }
-/// Rotates a vector back around the Y-axis.
+/// Rotates a vector back around the X-axis.
 #[inline]
 fn rotate_x_back(vec: Vec3, sin_theta: Rad, cos_theta: Rad) -> Vec3 {
     Vec3::new(vec.x, (cos_theta * vec.y + sin_theta * vec.z).as_fty(), -sin_theta.as_fty() * vec.y + cos_theta.as_fty() * vec.z)

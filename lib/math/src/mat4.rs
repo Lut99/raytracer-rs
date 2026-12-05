@@ -17,7 +17,9 @@ use serde::ser::SerializeTuple as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::fty;
+#[cfg(feature = "rasterizer")]
 use crate::interval::Interval;
+#[cfg(feature = "rasterizer")]
 use crate::rotation::Rad;
 use crate::vec3::Vec3;
 use crate::vec4::Vec4;
@@ -91,6 +93,7 @@ macro_rules! op_impl {
 
 /***** HELPER FUNCTIONS *****/
 /// Computes the cotanges of a value.
+#[cfg(feature = "rasterizer")]
 fn cotan(x: fty) -> fty {
     let x2 = 2.0 * x;
     -x2.sin() / (x2.cos() - 1.0)

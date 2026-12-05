@@ -25,7 +25,7 @@ use raytracer::specifications::Loadable as _;
 use raytracer::specifications::scene::SceneFile;
 pub use state::State;
 use winit::application::ApplicationHandler;
-use winit::event::{KeyEvent, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, KeyEvent, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
@@ -109,6 +109,18 @@ impl ApplicationHandler<State> for App {
     }
 
     #[inline]
+    fn device_event(&mut self, event_loop: &ActiveEventLoop, _device_id: DeviceId, event: DeviceEvent) {
+        // Extract the internal state, or do nothing
+        let Some(state) = &mut self.state else { return };
+
+        // Match on the event
+        match event {
+            DeviceEvent::MouseMotion { delta } => state.handle_mouse_move(event_loop, delta),
+            _ => return,
+        }
+    }
+
+    #[inline]
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId, event: WindowEvent) {
         // Extract the internal state, or do nothing
         let Some(state) = &mut self.state else { return };
@@ -126,6 +138,12 @@ impl ApplicationHandler<State> for App {
             },
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: key_state, .. }, .. } => {
                 state.handle_key(event_loop, code, key_state.is_pressed());
+            },
+            WindowEvent::MouseInput { button, state: mstate, .. } => {
+                state.handle_mouse(event_loop, button, mstate);
+            },
+            WindowEvent::MouseWheel { delta, .. } => {
+                state.handle_mouse_scroll(event_loop, delta);
             },
             _ => return,
         }

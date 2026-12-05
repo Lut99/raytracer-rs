@@ -8,7 +8,7 @@
 // Modules
 mod color;
 mod interval;
-#[cfg(feature = "rasterizer")]
+mod mat3;
 mod mat4;
 #[cfg(feature = "random")]
 pub mod random;
@@ -19,7 +19,7 @@ mod vec4;
 // Exports
 pub use color::Color;
 pub use interval::Interval;
-#[cfg(feature = "rasterizer")]
+pub use mat3::Mat3;
 pub use mat4::Mat4;
 pub use rotation::{Deg, Rad};
 pub use vec3::Vec3;
