@@ -73,7 +73,7 @@ impl Camera {
     ///
     /// # Returns
     /// A 4D matrix that represents the current cammera.
-    pub fn build_view_proj_mat4(&self) -> Mat4 { self.build_proj_mat4().matmul(self.build_view_mat4()) }
+    pub fn build_view_proj_mat4(&self) -> Mat4 { Mat4::view_proj(self.aspect, self.vfov, self.z, self.lookfrom, self.lookat, self.lookup) }
 
     /// Builds a view matrix that moves & rotates the entire scene in accordance with the camera's
     /// position.
