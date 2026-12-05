@@ -16,6 +16,8 @@ use serde::ser::SerializeTuple as _;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+#[cfg(feature = "rasterizer")]
+use crate::Rad;
 use crate::fty;
 use crate::vec3::Vec3;
 
@@ -120,6 +122,76 @@ impl Mat3 {
     /// A new instance of Self with only 0's in it.
     #[inline]
     pub const fn zeroes() -> Self { Self::new(Vec3::zeroes(), Vec3::zeroes(), Vec3::zeroes()) }
+}
+
+// Math constructors
+#[cfg(feature = "rasterizer")]
+impl Mat3 {
+    /// Returns a rotational matrix around the X-axis.
+    ///
+    /// # Arguments
+    /// - `angle`: The amount of rotation.
+    #[inline(always)]
+    pub fn x_axis_rotation(angle: impl Into<Rad>) -> Self {
+        // From: <https://en.wikipedia.org/wiki/Rotation_matrix>
+        let angle = angle.into().as_fty();
+        let (cos_theta, sin_theta) = (angle.cos(), angle.sin());
+        Self::new(Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, cos_theta, -sin_theta), Vec3::new(0.0, sin_theta, cos_theta))
+    }
+
+    /// Returns a rotational matrix around the Y-axis.
+    ///
+    /// # Arguments
+    /// - `angle`: The amount of rotation.
+    #[inline(always)]
+    pub fn y_axis_rotation(angle: impl Into<Rad>) -> Self {
+        // From: <https://en.wikipedia.org/wiki/Rotation_matrix>
+        let angle = angle.into().as_fty();
+        let (cos_theta, sin_theta) = (angle.cos(), angle.sin());
+        Self::new(Vec3::new(cos_theta, 0.0, sin_theta), Vec3::new(0.0, 1.0, 0.0), Vec3::new(-sin_theta, 0.0, cos_theta))
+    }
+
+    /// Returns a rotational matrix around the Z-axis.
+    ///
+    /// # Arguments
+    /// - `angle`: The amount of rotation.
+    #[inline(always)]
+    pub fn z_axis_rotation(angle: impl Into<Rad>) -> Self {
+        // From: <https://en.wikipedia.org/wiki/Rotation_matrix>
+        let angle = angle.into().as_fty();
+        let (cos_theta, sin_theta) = (angle.cos(), angle.sin());
+        Self::new(Vec3::new(cos_theta, -sin_theta, 0.0), Vec3::new(sin_theta, cos_theta, 0.0), Vec3::new(0.0, 0.0, 1.0))
+    }
+
+    /// Returns a rotational matrix around an arbitrary axis.
+    ///
+    /// # Arguments
+    /// - `angle`: The amount of rotation.
+    /// - `axis`: Some axis to rotate around.
+    #[inline(always)]
+    pub fn axis_rotation(angle: impl Into<Rad>, axis: Vec3) -> Self {
+        // From: <https://en.wikipedia.org/wiki/Rotation_matrix>
+        let angle = angle.into().as_fty();
+        let (cos_theta, sin_theta) = (angle.cos(), angle.sin());
+        let one_cos_theta = 1.0 - cos_theta;
+        Self::new(
+            Vec3::new(
+                axis.x * axis.x * one_cos_theta + cos_theta,
+                axis.x * axis.y * one_cos_theta - axis.z * sin_theta,
+                axis.x * axis.z * one_cos_theta + axis.y * sin_theta,
+            ),
+            Vec3::new(
+                axis.x * axis.y * one_cos_theta + axis.z * sin_theta,
+                axis.y * axis.y * one_cos_theta + cos_theta,
+                axis.y * axis.z * one_cos_theta - axis.x * sin_theta,
+            ),
+            Vec3::new(
+                axis.x * axis.z * one_cos_theta - axis.y * sin_theta,
+                axis.y * axis.z * one_cos_theta * axis.z * sin_theta,
+                axis.z * axis.z * one_cos_theta + cos_theta,
+            ),
+        )
+    }
 }
 
 // Custom ops

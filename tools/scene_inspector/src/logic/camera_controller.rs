@@ -15,42 +15,6 @@ use winit::keyboard::KeyCode;
 use crate::math::{Camera, Mat3, Rad, Vec3};
 
 
-/***** HELPER FUNCTIONS *****/
-/// Rotates a vector around the Y-axis.
-fn rotate_y(vec: Vec3, angle: Rad) -> Vec3 {
-    let (cos_theta, sin_theta) = (angle.as_fty().cos(), angle.as_fty().sin());
-    let mat = Mat3::new(Vec3::new(cos_theta, 0.0, sin_theta), Vec3::new(0.0, 1.0, 0.0), Vec3::new(-sin_theta, 0.0, cos_theta));
-    mat.vecmul(vec)
-}
-
-/// Rotates a vector around the given axis.
-fn rotate_any(vec: Vec3, axis: Vec3, angle: Rad) -> Vec3 {
-    let (cos_theta, sin_theta) = (angle.as_fty().cos(), angle.as_fty().sin());
-    let one_cos_theta = 1.0 - cos_theta;
-    let mat = Mat3::new(
-        Vec3::new(
-            axis.x * axis.x * one_cos_theta + cos_theta,
-            axis.x * axis.y * one_cos_theta - axis.z * sin_theta,
-            axis.x * axis.z * one_cos_theta + axis.y * sin_theta,
-        ),
-        Vec3::new(
-            axis.x * axis.y * one_cos_theta + axis.z * sin_theta,
-            axis.y * axis.y * one_cos_theta + cos_theta,
-            axis.y * axis.z * one_cos_theta - axis.x * sin_theta,
-        ),
-        Vec3::new(
-            axis.x * axis.z * one_cos_theta - axis.y * sin_theta,
-            axis.y * axis.z * one_cos_theta * axis.z * sin_theta,
-            axis.z * axis.z * one_cos_theta + cos_theta,
-        ),
-    );
-    mat.vecmul(vec)
-}
-
-
-
-
-
 /***** LIBRARY *****/
 pub struct CameraController {
     // Positional movement.
@@ -171,14 +135,13 @@ impl CameraController {
 
         // Rotate the camera horizontally
         let backward = cam.lookfrom - cam.lookat;
-        let backward = rotate_y(backward, Rad::new(1.5 * sensitivity * -self.rotate_horizontal as f64));
+        let backward = Mat3::y_axis_rotation(1.5 * sensitivity * -self.rotate_horizontal as f64).vecmul(backward);
 
         // Rotate the camera vertically
         let angle = Rad::new(1.5 * sensitivity * -self.rotate_vertical as f64);
         let axis = cam.lookup.cross(backward).unit();
-        let backward = backward.length() * rotate_any(backward, axis, angle).unit();
+        let backward = backward.length() * Mat3::axis_rotation(angle, axis).vecmul(backward).unit();
         cam.lookfrom = cam.lookat + backward;
-        cam.lookat = rotate_any(cam.lookat, axis, angle);
 
         // Reset the mouse values, as these aren't reset by the updator
         self.rotate_horizontal = 0.0;

@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 use crate::gpu::vertex_list::VertexList;
+use crate::spec::transforms::Transforms;
 
 
 /***** LIBRARY *****/
@@ -20,13 +21,17 @@ pub struct Object {
     ///
     /// Every entry corresponds to an entry in the diffuse material list.
     pub vs_diffuse: HashMap<usize, VertexList>,
+
+    // Transforms
+    /// All of the transforms.
+    pub transforms: Transforms,
 }
 
 // Constructors
 impl Object {
     /// Creates a new, empty object.
     #[inline(always)]
-    pub fn new() -> Self { Self { vs_diffuse: HashMap::new() } }
+    pub fn new() -> Self { Self { vs_diffuse: HashMap::new(), transforms: Transforms::new() } }
 
     /// Creates a new, empty object but with space for some materials.
     ///
@@ -34,7 +39,7 @@ impl Object {
     /// - `capacity`: The number of new material entries to reserve space for. Might be more than
     ///   requested, see [`Vec::with_capacity()`].
     #[inline(always)]
-    pub fn with_capacity(capacity: usize) -> Self { Self { vs_diffuse: HashMap::with_capacity(capacity) } }
+    pub fn with_capacity(capacity: usize) -> Self { Self { vs_diffuse: HashMap::with_capacity(capacity), transforms: Transforms::new() } }
 }
 
 // GPU
