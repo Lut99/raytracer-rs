@@ -25,10 +25,6 @@ raytracer = { path = "../..", default-features = false }
 math = { path = "../../lib/math", default-features = false, features = ["rasterizer"], package = "raytracer-math" }
 
 
-[dev-dependencies]
-cgmath = "0.18.0"
-
-
 [features]
 default = []
 

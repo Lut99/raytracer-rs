@@ -79,7 +79,7 @@ impl CameraController {
             cam.lookfrom -= speed * uforward;
         }
 
-        let right = uforward.cross(cam.up);
+        let right = uforward.cross(cam.lookup);
         // Don't forget to update the forward/backward in case of movement
         let forward = cam.lookat - cam.lookfrom;
         let forward_length = forward.length();

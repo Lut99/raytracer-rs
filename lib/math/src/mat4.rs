@@ -17,6 +17,9 @@ use serde::ser::SerializeTuple as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::fty;
+use crate::interval::Interval;
+use crate::rotation::Rad;
+use crate::vec3::Vec3;
 use crate::vec4::Vec4;
 
 
@@ -86,6 +89,17 @@ macro_rules! op_impl {
 
 
 
+/***** HELPER FUNCTIONS *****/
+/// Computes the cotanges of a value.
+fn cotan(x: fty) -> fty {
+    let x2 = 2.0 * x;
+    -x2.sin() / (x2.cos() - 1.0)
+}
+
+
+
+
+
 /***** LIBRARY *****/
 /// A 4x4 matrix.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,13 +112,6 @@ pub struct Mat4 {
     pub z: Vec4,
     /// The fourth row of the matrix.
     pub w: Vec4,
-}
-
-// Constants
-impl Mat4 {
-    /// The default matrix we use to go from OpenGL's coordinate system to WGPU's coordinate system
-    pub const OPENGL_TO_WGPU: Self =
-        Self::new(Vec4::new(1.0, 0.0, 0.0, 0.0), Vec4::new(0.0, 1.0, 0.0, 0.0), Vec4::new(0.0, 0.0, 0.5, 0.5), Vec4::new(0.0, 0.0, 0.0, 1.0));
 }
 
 // Constructors
@@ -132,6 +139,77 @@ impl Mat4 {
     /// A new instance of Self with only 0's in it.
     #[inline]
     pub const fn zeroes() -> Self { Self::new(Vec4::zeroes(), Vec4::zeroes(), Vec4::zeroes(), Vec4::zeroes()) }
+}
+
+// Math constructors
+#[cfg(feature = "rasterizer")]
+impl Mat4 {
+    /// Builds a view matrix that moves & rotates the entire scene in accordance with a camera's
+    /// position.
+    ///
+    /// # Arguments
+    /// - `lookfrom`: The position where the camera is situated.
+    /// - `lookat`: A position where the camera is pointed at.
+    /// - `lookup`: A vector rotating the camera along the view axis.
+    ///
+    /// # Returns
+    /// A 4D matrix that represents the current camera's position & orientation.
+    pub fn view(lookfrom: Vec3, lookat: Vec3, lookup: Vec3) -> Self {
+        let direct = lookat - lookfrom;
+        // From: https://docs.rs/cgmath/latest/src/cgmath/matrix.rs.html#366-378
+        let f = direct.unit();
+        let s = f.cross(lookup).unit();
+        let u = s.cross(f);
+        #[cfg_attr(rustfmt, rustfmt_skip)]
+        Self::new(
+            Vec4::new( s.x,  s.y,  s.z, -lookfrom.dot(s)),
+            Vec4::new( u.x,  u.y,  u.z, -lookfrom.dot(u)),
+            Vec4::new(-f.x, -f.y, -f.z,  lookfrom.dot(f)),
+            Vec4::new( 0.0,  0.0,  0.0,  1.0                 ),
+        )
+    }
+
+    /// Builds a projection matrix that flattens the 3D space to 2D in accordance with a camera's
+    /// properties.
+    ///
+    /// # Arguments
+    /// - `aspect`: The aspect ratio of the camera's viewport. Given as width/height.
+    /// - `vfov`: The vertical field of view, in [`Rad`]ians.
+    /// - `z`: A range of any objects to render. Anything outsize of it is cut.
+    ///
+    /// # Returns
+    /// A 4D matrix that represents the current camera's depth properties.
+    pub fn proj(aspect: fty, vfov: impl Into<Rad>, z: Interval) -> Self {
+        // From: https://docs.rs/cgmath/latest/src/cgmath/projection.rs.html#109-171
+        let angle: Rad = vfov.into();
+        let f = cotan(angle.as_fty() / 2.0);
+        #[cfg_attr(rustfmt, rustfmt_skip)]
+        Self::new(
+            Vec4::new(f / aspect, 0.0,  0.0,                                       0.0                                            ),
+            Vec4::new(0.0,        f,    0.0,                                       0.0                                            ),
+            Vec4::new(0.0,        0.0,  (z.max() + z.min()) / (z.min() - z.max()), (2.0 * z.max() * z.min()) / (z.min() - z.max())),
+            Vec4::new(0.0,        0.0, -1.0,                                       0.0                                            ),
+        )
+    }
+
+    /// Builds a view-projection matrix that implemens a full camera.
+    ///
+    /// Just combines [`Mat4::view()`] and [`Mat4::proj()`].
+    ///
+    /// # Arguments
+    /// - `aspect`: The aspect ratio of the camera's viewport. Given as width/height.
+    /// - `vfov`: The vertical field of view, in [`Rad`]ians.
+    /// - `z`: A range of any objects to render. Anything outsize of it is cut.
+    /// - `lookfrom`: The position where the camera is situated.
+    /// - `lookat`: A position where the camera is pointed at.
+    /// - `lookup`: A vector rotating the camera along the view axis.
+    ///
+    /// # Returns
+    /// A 4D matrix that represents the current cammera.
+    #[inline]
+    pub fn view_proj(aspect: fty, vfov: impl Into<Rad>, z: Interval, lookfrom: Vec3, lookat: Vec3, lookup: Vec3) -> Mat4 {
+        Self::proj(aspect, vfov, z).matmul(Self::view(lookfrom, lookat, lookup))
+    }
 }
 
 // Custom ops
@@ -339,6 +417,99 @@ impl From<[[fty; 4]; 4]> for Mat4 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[cfg(feature = "rasterizer")]
+    mod compat {
+        use cgmath::{Matrix4, Point3, Vector3, Vector4};
+
+        use super::*;
+
+
+        /***** HELPER FUNCTIONS *****/
+        #[inline]
+        pub const fn mat4_to_matrix4(mat: Mat4) -> Matrix4<fty> {
+            Matrix4 {
+                x: Vector4 { x: mat.x.x, y: mat.y.x, z: mat.z.x, w: mat.w.x },
+                y: Vector4 { x: mat.x.y, y: mat.y.y, z: mat.z.y, w: mat.w.y },
+                z: Vector4 { x: mat.x.z, y: mat.y.z, z: mat.z.z, w: mat.w.z },
+                w: Vector4 { x: mat.x.w, y: mat.y.w, z: mat.z.w, w: mat.w.w },
+            }
+        }
+
+        #[inline]
+        pub const fn vec3_to_point3(vec: Vec3) -> Point3<fty> { Point3 { x: vec.x, y: vec.y, z: vec.z } }
+
+        #[inline]
+        pub const fn vec3_to_vector3(vec: Vec3) -> Vector3<fty> { Vector3 { x: vec.x, y: vec.y, z: vec.z } }
+
+
+
+        #[inline]
+        pub fn round_matrix4<const DECIMALS: i32>(mat: &mut Matrix4<fty>) {
+            let decimals: fty = (10.0 as fty).powi(DECIMALS);
+            for y in 0..4 {
+                for x in 0..4 {
+                    mat[y][x] = (decimals * mat[y][x]).round() / decimals;
+                }
+            }
+        }
+    }
+
+
+    #[cfg(feature = "rasterizer")]
+    #[test]
+    fn test_mat4_view_proj() {
+        let aspect = 637.0 / 984.0;
+        let vfov = 45.0;
+        let z = Interval::new(0.1, 100.0);
+        let lookfrom = Vec3::new(0.0, 1.0, 2.0);
+        let lookat = Vec3::new(0.0, 0.0, 0.0);
+        let lookup = Vec3::new(0.0, 1.0, 0.0);
+
+        let mut cgm = cgmath::perspective(cgmath::Deg(vfov), aspect, z.min(), z.max())
+            * cgmath::Matrix4::look_at_rh(compat::vec3_to_point3(lookfrom), compat::vec3_to_point3(lookat), compat::vec3_to_vector3(lookup));
+
+        let mut view_proj = compat::mat4_to_matrix4(Mat4::view_proj(aspect, crate::rotation::Deg::new(vfov), z, lookfrom, lookat, lookup));
+        compat::round_matrix4::<10>(&mut view_proj);
+        compat::round_matrix4::<10>(&mut cgm);
+
+        assert_eq!(view_proj, cgm);
+    }
+
+    #[cfg(feature = "rasterizer")]
+    #[test]
+    fn test_mat4_view() {
+        let lookfrom = Vec3::new(0.0, 1.0, 2.0);
+        let lookat = Vec3::new(0.0, 0.0, 0.0);
+        let lookup = Vec3::new(0.0, 1.0, 0.0);
+
+        let view = Mat4::view(lookfrom, lookat, lookup);
+        let cgm = cgmath::Matrix4::look_at_rh(compat::vec3_to_point3(lookfrom), compat::vec3_to_point3(lookat), compat::vec3_to_vector3(lookup));
+
+        assert_eq!(compat::mat4_to_matrix4(view), cgm);
+    }
+
+    #[cfg(feature = "rasterizer")]
+    #[test]
+    fn test_mat4_proj() {
+        let aspect = 16.0 / 9.0;
+        let vfov = 45.0;
+        let z = Interval::new(0.1, 100.0);
+
+        let proj = Mat4::proj(aspect, crate::rotation::Deg::new(vfov), z);
+        let mut cgm = cgmath::perspective(cgmath::Deg(vfov), aspect, z.min(), z.max());
+
+        // Funny ~ the Camera seems to compute in a slightly higher significance than cgmath(?)
+        // Anyway, the matrices seem correct except for this. Let's test by rounding down the
+        // numbers a bit.
+        let mut proj = compat::mat4_to_matrix4(proj);
+        compat::round_matrix4::<10>(&mut proj);
+        compat::round_matrix4::<10>(&mut cgm);
+
+        assert_eq!(proj, cgm);
+    }
+
 
     #[test]
     fn test_mat4_transpose() {

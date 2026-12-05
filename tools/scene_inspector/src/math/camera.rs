@@ -12,12 +12,10 @@ use wgpu::util::DeviceExt;
 use super::{Deg, Interval, Mat4, Rad, Vec3, Vec4};
 
 
-/***** HELPER FUNCTIONS *****/
-/// Computes the cotanges of a value.
-pub fn cotan(x: fty) -> fty {
-    let x2 = 2.0 * x;
-    -x2.sin() / (x2.cos() - 1.0)
-}
+/***** CONSTANTS *****/
+/// The default matrix we use to go from OpenGL's coordinate system to WGPU's coordinate system
+pub const OPENGL_TO_WGPU: Mat4 =
+    Mat4::new(Vec4::new(1.0, 0.0, 0.0, 0.0), Vec4::new(0.0, 1.0, 0.0, 0.0), Vec4::new(0.0, 0.0, 0.5, 0.5), Vec4::new(0.0, 0.0, 0.0, 1.0));
 
 
 
@@ -38,9 +36,9 @@ pub struct Camera {
     /// The point where the camera is.
     pub lookfrom: Vec3,
     /// The point where the camera looks at.
-    pub lookat: Vec3,
+    pub lookat:   Vec3,
     /// A vector pointing to the up of the camera.
-    pub up: Vec3,
+    pub lookup:   Vec3,
 
     // GPU
     /// A buffer to load the raw CPU data in.
@@ -57,13 +55,13 @@ impl Camera {
     /// - `z`: Determines what on the Z-axis is rendered, and what is trimmed.
     /// - `lookfrom`: The point where the camera is.
     /// - `lookat`: The point where the camera looks at.
-    /// - `up`: A vector pointing to the up of the camera.
+    /// - `lookup`: A vector pointing to the up of the camera.
     ///
     /// # Returns
     /// A new Camera.
     #[inline]
-    pub fn new(vfov: impl Into<Deg>, aspect: fty, z: Interval, lookfrom: Vec3, lookat: Vec3, up: Vec3) -> Self {
-        Self { vfov: vfov.into().into(), aspect, z, lookfrom, lookat, up, gpu: None }
+    pub fn new(vfov: impl Into<Deg>, aspect: fty, z: Interval, lookfrom: Vec3, lookat: Vec3, lookup: Vec3) -> Self {
+        Self { vfov: vfov.into().into(), aspect, z, lookfrom, lookat, lookup, gpu: None }
     }
 }
 
@@ -75,48 +73,31 @@ impl Camera {
     ///
     /// # Returns
     /// A 4D matrix that represents the current cammera.
-    pub fn build_view_proj_mat4(&self) -> Mat4 { Mat4::OPENGL_TO_WGPU.matmul(self.build_proj_mat4()).matmul(self.build_view_mat4()) }
+    pub fn build_view_proj_mat4(&self) -> Mat4 { self.build_proj_mat4().matmul(self.build_view_mat4()) }
 
     /// Builds a view matrix that moves & rotates the entire scene in accordance with the camera's
     /// position.
     ///
     /// # Returns
     /// A 4D matrix that represents the current camera's position & orientation.
-    pub fn build_view_mat4(&self) -> Mat4 {
-        let direct = self.lookat - self.lookfrom;
-        // From: https://docs.rs/cgmath/latest/src/cgmath/matrix.rs.html#366-378
-        let f = direct.unit();
-        let s = f.cross(self.up).unit();
-        let u = s.cross(f);
-        #[cfg_attr(rustfmt, rustfmt_skip)]
-        Mat4::new(
-            Vec4::new( s.x,  s.y,  s.z, -self.lookfrom.dot(s)),
-            Vec4::new( u.x,  u.y,  u.z, -self.lookfrom.dot(u)),
-            Vec4::new(-f.x, -f.y, -f.z,  self.lookfrom.dot(f)),
-            Vec4::new( 0.0,  0.0,  0.0,  1.0                 ),
-        )
-    }
+    pub fn build_view_mat4(&self) -> Mat4 { Mat4::view(self.lookfrom, self.lookat, self.lookup) }
 
     /// Builds a projection matrix that flattens the 3D space to 2D.
     ///
     /// # Returns
     /// A 4D matrix that represents the current camera's depth properties.
-    pub fn build_proj_mat4(&self) -> Mat4 {
-        // From: https://docs.rs/cgmath/latest/src/cgmath/projection.rs.html#109-171
-        let angle: Rad = self.vfov.into();
-        let f = cotan(angle.as_fty() / 2.0);
-        #[cfg_attr(rustfmt, rustfmt_skip)]
-        Mat4::new(
-            Vec4::new(f / self.aspect, 0.0,  0.0,                                                           0.0                                                                ),
-            Vec4::new(0.0,             f,    0.0,                                                           0.0                                                                ),
-            Vec4::new(0.0,             0.0,  (self.z.max() + self.z.min()) / (self.z.min() - self.z.max()), (2.0 * self.z.max() * self.z.min()) / (self.z.min() - self.z.max())),
-            Vec4::new(0.0,             0.0, -1.0,                                                           0.0                                                                ),
-        )
-    }
+    pub fn build_proj_mat4(&self) -> Mat4 { Mat4::proj(self.aspect, self.vfov, self.z) }
 }
 
 // GPU
 impl Camera {
+    /// Internal helper for getting a WGPU-friendly matrix.
+    fn _build_view_proj_mat4(&self) -> [[f32; 4]; 4] {
+        // NOTE: We do this transposed because our matrix representation is transposed from what
+        // WGPU expects.
+        OPENGL_TO_WGPU.matmul(self.build_view_proj_mat4()).transpose().as_f32()
+    }
+
     /// Loads GPU resources for this camera's matrix.
     ///
     /// The resources are loaded as a uniform buffer, with bind group layouts.
@@ -125,9 +106,7 @@ impl Camera {
     /// - `device`: The [`wgpu::Device`] to load on.
     pub fn load_gpu(&mut self, device: &wgpu::Device) {
         // Build the view projection matrix
-        // NOTE: We do this transposed because our matrix representation is transposed from what
-        // WGPU expects.
-        let view_proj = self.build_view_proj_mat4().transpose().as_f32();
+        let view_proj = self._build_view_proj_mat4();
 
         // Create the buffer
         let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -164,7 +143,7 @@ impl Camera {
         let Some((buf, _, _)) = &self.gpu else { panic!("Cannot call Camera::sync_gpu() before calling Camera::load_gpu()") };
 
         // Build the view projection matrix & update the buffer with it
-        let view_proj = self.build_view_proj_mat4().transpose().as_f32();
+        let view_proj = self._build_view_proj_mat4();
         queue.write_buffer(buf, 0, bytemuck::cast_slice(std::slice::from_ref(&view_proj)));
     }
 
@@ -190,113 +169,5 @@ impl Camera {
     pub const fn bind_group(&self) -> &wgpu::BindGroup {
         let Some((_, _, bg)) = &self.gpu else { panic!("Cannot call Camera::bind_group() before calling Camera::load_gpu()") };
         bg
-    }
-}
-
-
-
-
-
-#[cfg(test)]
-mod tests {
-    use cgmath::{Matrix4, Point3, Vector3, Vector4};
-
-    use super::*;
-
-
-    /***** HELPER FUNCTIONS *****/
-    #[inline]
-    const fn mat4_to_matrix4(mat: Mat4) -> Matrix4<fty> {
-        Matrix4 {
-            x: Vector4 { x: mat.x.x, y: mat.y.x, z: mat.z.x, w: mat.w.x },
-            y: Vector4 { x: mat.x.y, y: mat.y.y, z: mat.z.y, w: mat.w.y },
-            z: Vector4 { x: mat.x.z, y: mat.y.z, z: mat.z.z, w: mat.w.z },
-            w: Vector4 { x: mat.x.w, y: mat.y.w, z: mat.z.w, w: mat.w.w },
-        }
-    }
-
-    #[inline]
-    const fn vec3_to_point3(vec: Vec3) -> Point3<fty> { Point3 { x: vec.x, y: vec.y, z: vec.z } }
-
-    #[inline]
-    const fn vec3_to_vector3(vec: Vec3) -> Vector3<fty> { Vector3 { x: vec.x, y: vec.y, z: vec.z } }
-
-
-
-    #[inline]
-    fn round_matrix4<const DECIMALS: i32>(mat: &mut Matrix4<fty>) {
-        let decimals: fty = (10.0 as fty).powi(DECIMALS);
-        for y in 0..4 {
-            for x in 0..4 {
-                mat[y][x] = (decimals * mat[y][x]).round() / decimals;
-            }
-        }
-    }
-
-
-
-
-
-    /***** TESTS *****/
-    #[test]
-    fn test_camera_build_view_proj_mat4() {
-        let vfov = 45.0;
-        let aspect = 637.0 / 984.0;
-        let z = Interval::new(0.1, 100.0);
-        let lookfrom = Vec3::new(0.0, 1.0, 2.0);
-        let lookat = Vec3::new(0.0, 0.0, 0.0);
-        let lookup = Vec3::new(0.0, 1.0, 0.0);
-
-        let cam = Camera::new(vfov, aspect, z, lookfrom, lookat, lookup);
-        let mut cgm = cgmath::Matrix4::from_cols(
-            cgmath::Vector4::new(1.0, 0.0, 0.0, 0.0),
-            cgmath::Vector4::new(0.0, 1.0, 0.0, 0.0),
-            cgmath::Vector4::new(0.0, 0.0, 0.5, 0.0),
-            cgmath::Vector4::new(0.0, 0.0, 0.5, 1.0),
-        ) * cgmath::perspective(cgmath::Deg(vfov), aspect, z.min(), z.max())
-            * Matrix4::look_at_rh(vec3_to_point3(lookfrom), vec3_to_point3(lookat), vec3_to_vector3(lookup));
-
-        let mut view_proj = mat4_to_matrix4(cam.build_view_proj_mat4());
-        round_matrix4::<10>(&mut view_proj);
-        round_matrix4::<10>(&mut cgm);
-
-        assert_eq!(view_proj, cgm);
-    }
-
-    #[test]
-    fn test_camera_build_view_mat4() {
-        let vfov = 45.0;
-        let aspect = 16.0 / 9.0;
-        let z = Interval::new(0.1, 100.0);
-        let lookfrom = Vec3::new(0.0, 1.0, 2.0);
-        let lookat = Vec3::new(0.0, 0.0, 0.0);
-        let lookup = Vec3::new(0.0, 1.0, 0.0);
-
-        let cam = Camera::new(vfov, aspect, z, lookfrom, lookat, lookup);
-        let cgm = Matrix4::look_at_rh(vec3_to_point3(lookfrom), vec3_to_point3(lookat), vec3_to_vector3(lookup));
-
-        assert_eq!(mat4_to_matrix4(cam.build_view_mat4()), cgm);
-    }
-
-    #[test]
-    fn test_camera_build_proj_mat4() {
-        let vfov = 45.0;
-        let aspect = 16.0 / 9.0;
-        let z = Interval::new(0.1, 100.0);
-        let lookfrom = Vec3::new(0.0, 1.0, 2.0);
-        let lookat = Vec3::new(0.0, 0.0, 0.0);
-        let lookup = Vec3::new(0.0, 1.0, 0.0);
-
-        let cam = Camera::new(vfov, aspect, z, lookfrom, lookat, lookup);
-        let mut cgm = cgmath::perspective(cgmath::Deg(vfov), aspect, z.min(), z.max());
-
-        // Funny ~ the Camera seems to compute in a slightly higher significance than cgmath(?)
-        // Anyway, the matrices seem correct except for this. Let's test by rounding down the
-        // numbers a bit.
-        let mut proj = mat4_to_matrix4(cam.build_proj_mat4());
-        round_matrix4::<10>(&mut proj);
-        round_matrix4::<10>(&mut cgm);
-
-        assert_eq!(proj, cgm);
     }
 }

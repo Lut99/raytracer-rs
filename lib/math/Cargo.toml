@@ -15,6 +15,10 @@ paste = "1.0.0"
 serde = { version = "1.0.0", default-features = false, features = ["derive"], optional = true }
 
 
+[dev-dependencies]
+cgmath = "0.18.0"
+
+
 [features]
 default = []
 
