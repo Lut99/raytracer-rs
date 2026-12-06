@@ -311,6 +311,23 @@ impl Mat4 {
         std::mem::swap(&mut self.z.w, &mut self.w.z);
     }
 
+    /// Does matrix multiplication with a vector.
+    ///
+    /// # Arguments
+    /// - `other`: The righthand-side of the computation.
+    ///
+    /// # Returns
+    /// A new Vec3 with the value of `self matmul other`.
+    #[inline]
+    pub fn vecmul(self, other: Vec4) -> Vec4 {
+        let mut res = Vec4::zeroes();
+        res.x = self.x.x * other.x + self.x.y * other.y + self.x.z * other.z + self.x.w * other.w;
+        res.y = self.y.x * other.x + self.y.y * other.y + self.y.z * other.z + self.y.w * other.w;
+        res.z = self.z.x * other.x + self.z.y * other.y + self.z.z * other.z + self.z.w * other.w;
+        res.w = self.w.x * other.x + self.w.y * other.y + self.w.z * other.z + self.w.w * other.w;
+        res
+    }
+
     /// Does matrix multiplication.
     ///
     /// # Arguments

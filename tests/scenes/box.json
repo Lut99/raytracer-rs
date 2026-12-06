@@ -42,7 +42,17 @@
           0.73,
           1.0
         ]
-      }
+      },
+      "transforms": [
+        {
+          "type": "translate",
+          "pos": [-1, -1, -1]
+        },
+        {
+          "type": "rotate_y",
+          "angle": 45.0
+        }
+      ]
     }
   ]
 }

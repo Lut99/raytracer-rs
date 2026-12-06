@@ -14,7 +14,7 @@ use log::{debug, warn};
 use math::Interval;
 use object::Object;
 use raytracer::specifications::scene::SceneFile;
-use raytracer::specifications::{materials as rtm, objects as rto};
+use raytracer::specifications::{materials as rtm, objects as rto, transforms as rtt};
 
 use crate::gpu::renderers::{AxisRenderer, VertexRenderer};
 use crate::gpu::vertex_list::VertexList;
@@ -40,7 +40,7 @@ fn find_or_insert_mat<M: PartialEq>(mat: M, vec: &mut Vec<(M, Option<LoadedMater
 }
 
 /// Processes something 'diffuse'.
-fn process<O, M, M2>(o: O, m: M2, objs: &mut Vec<Object>, mats: &mut Vec<(M, Option<LoadedMaterial>)>)
+fn process<O, M, M2>(o: O, m: M2, t: Vec<rtt::Transform>, objs: &mut Vec<Object>, mats: &mut Vec<(M, Option<LoadedMaterial>)>)
 where
     M: PartialEq + From<M2>,
     VertexList: From<O>,
@@ -52,6 +52,7 @@ where
     // Add the object with this material reference
     let mut obj = Object::new();
     obj.vs_diffuse.insert(pos, VertexList::from(o));
+    obj.transforms = Transforms::from_transforms(t);
     objs.push(obj);
     debug!(target: "World::from_scene_file", "Added a {}<{}> object (originally {})", std::any::type_name::<O>(), std::any::type_name::<M>(), std::any::type_name::<M2>())
 }
@@ -109,18 +110,18 @@ impl World {
         for obj in scene.objects {
             // Inspect what's going on here
             match obj {
-                rto::JsonObject::Group(g) => {
-                    warn!(target: "World::from_scene_file", "Encountered unsupported group {g:?}")
+                rto::JsonObject::Group(group) => {
+                    warn!(target: "World::from_scene_file", "Encountered unsupported group {group:?}")
                 },
 
-                rto::JsonObject::Object(o) => match (o.obj, o.mat) {
+                rto::JsonObject::Object(obj) => match (obj.obj, obj.mat) {
                     // Diffuse
-                    (rto::DynObject::Box(o), rtm::Material::Diffuse(m)) => process(o, m, &mut objs, &mut diffuse),
-                    (rto::DynObject::Box(o), rtm::Material::Lambertian(m)) => process(o, m, &mut objs, &mut diffuse),
-                    (rto::DynObject::Quad(o), rtm::Material::Diffuse(m)) => process(o, m, &mut objs, &mut diffuse),
-                    (rto::DynObject::Quad(o), rtm::Material::Lambertian(m)) => process(o, m, &mut objs, &mut diffuse),
-                    (rto::DynObject::Triangle(o), rtm::Material::Diffuse(m)) => process(o, m, &mut objs, &mut diffuse),
-                    (rto::DynObject::Triangle(o), rtm::Material::Lambertian(m)) => process(o, m, &mut objs, &mut diffuse),
+                    (rto::DynObject::Box(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, &mut objs, &mut diffuse),
+                    (rto::DynObject::Box(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, &mut objs, &mut diffuse),
+                    (rto::DynObject::Quad(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, &mut objs, &mut diffuse),
+                    (rto::DynObject::Quad(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, &mut objs, &mut diffuse),
+                    (rto::DynObject::Triangle(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, &mut objs, &mut diffuse),
+                    (rto::DynObject::Triangle(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, &mut objs, &mut diffuse),
 
                     // Unrecognized
                     (o, m) => warn!(target: "World::from_scene_file", "Encountered unsupported object/material combination {o:?}/{m:?}"),

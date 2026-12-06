@@ -103,7 +103,8 @@ impl Transforms {
         }
 
         // Put it in a buffer on the GPU
-        let mat = mat.as_f32();
+        // NOTE: We do a transpose because that's what WGPU expects
+        let mat = mat.transpose().as_f32();
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label:    Some("transformation buffer"),
             contents: bytemuck::cast_slice(&mat),
@@ -126,5 +127,28 @@ impl Transforms {
     pub fn record_on(&self, offset: u32, pass: &mut wgpu::RenderPass<'_>) {
         let Some(bind_group) = &self.gpu else { panic!("Call Transforms::load_gpu() before calling Transforms::record_on()") };
         pass.set_bind_group(offset, bind_group, &[]);
+    }
+}
+
+
+
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::math::Vec4;
+
+    #[test]
+    fn test_transforms() {
+        let transforms = Transforms::from_transforms([rtt::Transform::Translate(rtt::Translate { pos: Vec3::new(-1.0, -1.0, -1.0) })]);
+
+        // Build a single matrix representing the transformation
+        let mut mat = Mat4::identity();
+        for trans in &transforms.transforms {
+            mat = mat.matmul(trans.as_mat4());
+        }
+
+        assert_eq!(mat.vecmul(Vec4::new(0.0, 0.0, 0.0, 1.0)), Vec4::new(-1.0, -1.0, -1.0, 1.0));
     }
 }
