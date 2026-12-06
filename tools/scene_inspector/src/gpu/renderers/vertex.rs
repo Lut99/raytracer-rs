@@ -37,6 +37,7 @@ impl<M: Material> VertexRenderer<M> {
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
         cam_bind_group_layout: &wgpu::BindGroupLayout,
+        light_bind_group_layout: &wgpu::BindGroupLayout,
         trans_bind_group_layout: &wgpu::BindGroupLayout,
     ) -> Self {
         // Define the bind group layouts for this renderer
@@ -86,6 +87,7 @@ impl<M: Material> VertexRenderer<M> {
                 "triangle diffuse renderer",
                 device,
                 cam_bind_group_layout,
+                Some(light_bind_group_layout),
                 Some(trans_bind_group_layout),
                 mat_bind_group_layout,
                 vstate,
@@ -130,21 +132,22 @@ impl<'p, 'e> MatRecord<'p, 'e> {
     /// Writes a draw call to the internal render pass using the given data.
     ///
     /// # Arguments
+    /// - `offset`: The offset of bind groups for all those that came before.
     /// - `mat`: A [`Material`] containing the vertices to draw.
     #[track_caller]
-    pub fn record_mat(&mut self, mat: &LoadedMaterial) -> DrawRecord<'_, 'e> {
+    pub fn record_mat(&mut self, offset: u32, mat: &LoadedMaterial) -> DrawRecord<'_, 'e> {
         // Attach the material resources
-        mat.record_on(2, self.0);
+        mat.record_on(offset + 1, self.0);
 
         // Continue recording
-        DrawRecord(self.0)
+        DrawRecord(offset, self.0)
     }
 }
 
 
 
 /// Allows one to do the last recording step which includes a draw call.
-pub struct DrawRecord<'p, 'e>(&'p mut wgpu::RenderPass<'e>);
+pub struct DrawRecord<'p, 'e>(u32, &'p mut wgpu::RenderPass<'e>);
 
 // GPU
 impl<'p, 'e> DrawRecord<'p, 'e> {
@@ -154,13 +157,29 @@ impl<'p, 'e> DrawRecord<'p, 'e> {
     /// - `obj`: An [`Object`] containing the vertices to draw.
     /// - `mat_i`: The index of the material we're rendering.
     #[track_caller]
-    pub fn record_obj(&mut self, obj: &Object, mat_i: usize) {
+    pub fn record_diffuse_on(&mut self, obj: &Object, mat_i: usize) {
         // Attach the transformation matrix
-        let vs_count = obj.record_on(1, mat_i, self.0);
+        let vs_count = obj.record_diffuse_on(self.0, mat_i, self.1);
 
         // Run the draw call! (If there was anything to draw)
         if vs_count > 0 {
-            self.0.draw_indexed(0..vs_count, 0, 0..1);
+            self.1.draw_indexed(0..vs_count, 0, 0..1);
+        }
+    }
+
+    /// Writes a draw call to the internal render pass using the given data.
+    ///
+    /// # Arguments
+    /// - `obj`: An [`Object`] containing the vertices to draw.
+    /// - `mat_i`: The index of the material we're rendering.
+    #[track_caller]
+    pub fn record_diffuse_light_on(&mut self, obj: &Object, mat_i: usize) {
+        // Attach the transformation matrix
+        let vs_count = obj.record_diffuse_light_on(self.0, mat_i, self.1);
+
+        // Run the draw call! (If there was anything to draw)
+        if vs_count > 0 {
+            self.1.draw_indexed(0..vs_count, 0, 0..1);
         }
     }
 }

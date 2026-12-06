@@ -14,12 +14,12 @@ use raytracer::specifications::objects as rto;
 const fn vec3_as_f32_array(v: Vec3) -> [f32; 3] { [v.x as f32, v.y as f32, v.z as f32] }
 
 #[inline]
-const fn process_quad(vs: [Vec3; 4]) -> ([Vertex; 4], [u16; 6]) {
+fn process_quad(vs: [Vec3; 4]) -> ([Vertex; 4], [u16; 6]) {
     // Compute the normal. Note that this is the same for both triangles as they are within the
     // same plane.
     // See: https://stackoverflow.com/a/6661242
     // For now, we will be cheap and just assume the face normal for all three vertices.
-    let normal = vec3_as_f32_array((vs[1].sub(vs[0])).cross(vs[2].sub(vs[0])));
+    let normal = vec3_as_f32_array((vs[1].sub(vs[0])).cross(vs[2].sub(vs[0])).unit());
 
     // Now return the four vertices + six indices
     (
@@ -202,7 +202,7 @@ impl Vertex {
         // Compute the normal.
         // See: https://stackoverflow.com/a/6661242
         // For now, we will be cheap and just assume the face normal for all three vertices.
-        let normal: [f32; 3] = vec3_as_f32_array(triangle.u.cross(triangle.v));
+        let normal: [f32; 3] = vec3_as_f32_array(triangle.u.cross(triangle.v).unit());
 
         // Now return the three vertices
         ([Self { pos: pos0, normal }, Self { pos: pos1, normal }, Self { pos: pos2, normal }], [0, 1, 2])

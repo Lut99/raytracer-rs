@@ -37,7 +37,7 @@ pub struct CameraController {
 // Constructors
 impl Default for CameraController {
     #[inline]
-    fn default() -> Self { Self::new(5.0, 1.0) }
+    fn default() -> Self { Self::new(50.0, 1.0) }
 }
 impl CameraController {
     /// Constructor for the CameraController.

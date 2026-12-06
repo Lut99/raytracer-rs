@@ -7,10 +7,12 @@
 
 // Modules
 mod diffuse;
+mod diffuse_light;
 mod simple;
 
 // Exports
 pub use diffuse::Diffuse;
+pub use diffuse_light::DiffuseLight;
 pub use simple::StaticColor;
 
 
@@ -44,6 +46,7 @@ pub trait Material: PartialEq {
 
 /***** LIBRARY *****/
 /// Describes a material that is loaded and ready to rumble.
+#[derive(Debug)]
 pub struct LoadedMaterial {
     /// The list of bind groups to attach at render time.
     pub bind_groups: Vec<wgpu::BindGroup>,

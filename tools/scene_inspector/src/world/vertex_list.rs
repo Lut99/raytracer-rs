@@ -8,7 +8,7 @@
 use raytracer::specifications::objects as rto;
 use wgpu::util::DeviceExt as _;
 
-use super::vertex::Vertex;
+use crate::gpu::vertex::Vertex;
 
 
 /***** LIBRARY *****/
@@ -54,6 +54,22 @@ impl VertexList {
 
 // Collection
 impl VertexList {
+    /// Computes the average vertex out of all of them.
+    pub fn compute_average_point(&self) -> [f32; 3] {
+        let mut point = [0.0, 0.0, 0.0];
+        for v in &self.vs {
+            point[0] += v.pos[0];
+            point[1] += v.pos[1];
+            point[2] += v.pos[2];
+        }
+        point[0] /= self.vs.len() as f32;
+        point[1] /= self.vs.len() as f32;
+        point[2] /= self.vs.len() as f32;
+        point
+    }
+
+
+
     /// Returns the number of _indices_ in this list; i.e., how many vertices would be "seen"
     /// eventually.
     #[inline(always)]
