@@ -158,7 +158,9 @@ impl<'p, 'e> DrawRecord<'p, 'e> {
         // Attach the transformation matrix
         let vs_count = obj.record_on(1, mat_i, self.0);
 
-        // Run the draw call!
-        self.0.draw_indexed(0..vs_count, 0, 0..1);
+        // Run the draw call! (If there was anything to draw)
+        if vs_count > 0 {
+            self.0.draw_indexed(0..vs_count, 0, 0..1);
+        }
     }
 }

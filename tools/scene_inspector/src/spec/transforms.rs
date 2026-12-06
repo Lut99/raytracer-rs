@@ -45,6 +45,7 @@ impl Transform {
 
 
 /***** LIBRARY *****/
+#[derive(Debug)]
 pub struct Transforms {
     /// All the transforms applied to an object.
     transforms: Vec<Transform>,

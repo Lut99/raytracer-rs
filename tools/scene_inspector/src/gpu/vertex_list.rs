@@ -13,6 +13,7 @@ use super::vertex::Vertex;
 
 /***** LIBRARY *****/
 /// Defines a list of [`Vertex`]es.
+#[derive(Debug)]
 pub struct VertexList {
     /// The list of vertices in this buffer.
     pub vs: Vec<Vertex>,

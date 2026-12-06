@@ -13,6 +13,7 @@ use crate::spec::transforms::Transforms;
 
 /***** LIBRARY *****/
 /// Defines a single, renderable object.
+#[derive(Debug)]
 pub struct Object {
     // Properties
 
@@ -62,7 +63,7 @@ impl Object {
     /// The number of vertices (as index count) attached.
     #[track_caller]
     pub fn record_on(&self, offset: u32, mat_i: usize, pass: &mut wgpu::RenderPass<'_>) -> u32 {
-        let Some(vs) = self.vs_diffuse.get(&mat_i) else { panic!("Unknown material index {mat_i}") };
+        let Some(vs) = self.vs_diffuse.get(&mat_i) else { return 0 };
 
         // Attach the transform matrix
         self.transforms.record_on(offset, pass);

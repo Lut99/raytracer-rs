@@ -19,7 +19,7 @@ use super::{LoadedMaterial, Material};
 ///
 /// Note this aggregates multiple materials from the raytracer.
 #[repr(C)]
-#[derive(Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Diffuse {
     /// The color of the diffuse.
     pub color: [f32; 4],

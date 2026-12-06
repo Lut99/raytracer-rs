@@ -25,7 +25,7 @@ use crate::spec::transforms::Transforms;
 
 /***** HELPER FUNCTIONS *****/
 /// Returns an existing pos OR adds the material and returns a new one.
-fn find_or_insert_mat<M: PartialEq>(mat: M, vec: &mut Vec<(M, Option<LoadedMaterial>)>) -> usize {
+fn find_or_insert_mat<M: std::fmt::Debug + PartialEq>(mat: M, vec: &mut Vec<(M, Option<LoadedMaterial>)>) -> usize {
     let mut pos: Option<usize> = None;
     for (i, (d, _)) in vec.iter().enumerate() {
         if &mat == d {
@@ -34,6 +34,7 @@ fn find_or_insert_mat<M: PartialEq>(mat: M, vec: &mut Vec<(M, Option<LoadedMater
         }
     }
     pos.unwrap_or_else(|| {
+        println!("Inserterting {mat:?} at {}", vec.len());
         vec.push((mat, None));
         vec.len() - 1
     })
@@ -42,7 +43,7 @@ fn find_or_insert_mat<M: PartialEq>(mat: M, vec: &mut Vec<(M, Option<LoadedMater
 /// Processes something 'diffuse'.
 fn process<O, M, M2>(o: O, m: M2, t: Vec<rtt::Transform>, objs: &mut Vec<Object>, mats: &mut Vec<(M, Option<LoadedMaterial>)>)
 where
-    M: PartialEq + From<M2>,
+    M: std::fmt::Debug + PartialEq + From<M2>,
     VertexList: From<O>,
 {
     // Resolve the material in the diffuse list
@@ -97,7 +98,7 @@ impl World {
         let cam = Camera::new(
             (u32::from(scene.camera.dims.0), u32::from(scene.camera.dims.1)),
             scene.camera.vfov,
-            Interval::new(0.1, 100.0),
+            Interval::new(0.1, 100000.0),
             scene.camera.pos.lookfrom,
             scene.camera.pos.lookat,
             scene.camera.pos.lookup,
