@@ -10,7 +10,6 @@ use std::marker::PhantomData;
 
 use super::super::pipeline::Pipeline;
 use super::super::vertex::Vertex;
-use super::super::vertex_list::VertexList;
 use crate::spec::materials::{LoadedMaterial, Material};
 use crate::world::object::Object;
 
@@ -74,8 +73,7 @@ impl<M: Material> VertexRenderer<M> {
             topology: wgpu::PrimitiveTopology::TriangleList,
             strip_index_format: None,
             front_face: wgpu::FrontFace::Ccw,
-            // cull_mode: Some(wgpu::Face::Back),
-            cull_mode: None,
+            cull_mode: Some(wgpu::Face::Back),
             polygon_mode: wgpu::PolygonMode::Fill,
             unclipped_depth: false,
             conservative: false,
@@ -134,32 +132,11 @@ impl<'p, 'e> MatRecord<'p, 'e> {
     /// # Arguments
     /// - `mat`: A [`Material`] containing the vertices to draw.
     #[track_caller]
-    pub fn record_mat(&mut self, mat: &LoadedMaterial) -> ObjectRecord<'_, 'e> {
+    pub fn record_mat(&mut self, mat: &LoadedMaterial) -> DrawRecord<'_, 'e> {
         // Attach the material resources
         mat.record_on(2, self.0);
 
         // Continue recording
-        ObjectRecord(self.0)
-    }
-}
-
-
-
-/// Allows one to do the last recording step which includes a draw call.
-pub struct ObjectRecord<'p, 'e>(&'p mut wgpu::RenderPass<'e>);
-
-// GPU
-impl<'p, 'e> ObjectRecord<'p, 'e> {
-    /// Writes a draw call to the internal render pass using the given data.
-    ///
-    /// # Arguments
-    /// - `obj`: An [`Object`] containing the vertices to draw.
-    #[track_caller]
-    pub fn record_obj(&mut self, obj: &Object) -> DrawRecord<'_, 'e> {
-        // Attach the vertex & index buffers
-        obj.record_on(1, self.0);
-
-        // Run the draw call!
         DrawRecord(self.0)
     }
 }
@@ -174,13 +151,14 @@ impl<'p, 'e> DrawRecord<'p, 'e> {
     /// Writes a draw call to the internal render pass using the given data.
     ///
     /// # Arguments
-    /// - `vs`: A [`VertexBuffer`] containing the vertices to draw.
+    /// - `obj`: An [`Object`] containing the vertices to draw.
+    /// - `mat_i`: The index of the material we're rendering.
     #[track_caller]
-    pub fn record_draw(&mut self, vs: &VertexList) {
-        // Attach the vertex & index buffers
-        vs.record_on(self.0);
+    pub fn record_obj(&mut self, obj: &Object, mat_i: usize) {
+        // Attach the transformation matrix
+        let vs_count = obj.record_on(1, mat_i, self.0);
 
         // Run the draw call!
-        self.0.draw_indexed(0..vs.len(), 0, 0..1);
+        self.0.draw_indexed(0..vs_count, 0, 0..1);
     }
 }

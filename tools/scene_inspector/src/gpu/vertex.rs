@@ -48,6 +48,13 @@ pub struct Vertex {
 
 // Constructors
 impl Vertex {
+    /// Constructor for everything set to 0.
+    ///
+    /// # Returns
+    /// A new Vertex with everything set to zeroes.
+    #[inline(always)]
+    pub const fn zeroes() -> Self { Self::new([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]) }
+
     /// Manual constructor for initializing a vertex.
     ///
     /// # Arguments
@@ -56,6 +63,7 @@ impl Vertex {
     ///
     /// # Returns
     /// A new Vertex.
+    #[inline(always)]
     pub const fn new(pos: [f32; 3], normal: [f32; 3]) -> Self { Self { pos, normal } }
 }
 
@@ -100,81 +108,35 @@ impl Vertex {
 
         // Compute the six quads
         let quads = [
-            process_quad([p1, p2, p3, p4]),
-            process_quad([p1, p3, p5, p7]),
-            process_quad([p1, p2, p5, p6]),
-            process_quad([p2, p4, p6, p8]),
-            process_quad([p3, p4, p7, p8]),
-            process_quad([p5, p6, p7, p8]),
+            process_quad([p1, p2, p3, p4]), // Bottom
+            process_quad([p1, p3, p5, p7]), // Left
+            process_quad([p3, p4, p7, p8]), // Back
+            process_quad([p1, p2, p5, p6]), // Front
+            process_quad([p2, p4, p6, p8]), // Right
+            process_quad([p5, p6, p7, p8]), // Top
         ];
 
         // Combine their answers in one giant list
-        (
-            [
-                quads[0].0[0],
-                quads[0].0[1],
-                quads[0].0[2],
-                quads[0].0[3],
-                quads[1].0[0],
-                quads[1].0[1],
-                quads[1].0[2],
-                quads[1].0[3],
-                quads[2].0[0],
-                quads[2].0[1],
-                quads[2].0[2],
-                quads[2].0[3],
-                quads[3].0[0],
-                quads[3].0[1],
-                quads[3].0[2],
-                quads[3].0[3],
-                quads[4].0[0],
-                quads[4].0[1],
-                quads[4].0[2],
-                quads[4].0[3],
-                quads[5].0[0],
-                quads[5].0[1],
-                quads[5].0[2],
-                quads[5].0[3],
-            ],
-            [
-                quads[0].1[0],
-                quads[0].1[1],
-                quads[0].1[2],
-                quads[0].1[3],
-                quads[0].1[4],
-                quads[0].1[5],
-                quads[1].1[0],
-                quads[1].1[1],
-                quads[1].1[2],
-                quads[1].1[3],
-                quads[1].1[4],
-                quads[1].1[5],
-                quads[2].1[0],
-                quads[2].1[1],
-                quads[2].1[2],
-                quads[2].1[3],
-                quads[2].1[4],
-                quads[2].1[5],
-                quads[3].1[0],
-                quads[3].1[1],
-                quads[3].1[2],
-                quads[3].1[3],
-                quads[3].1[4],
-                quads[3].1[5],
-                quads[4].1[0],
-                quads[4].1[1],
-                quads[4].1[2],
-                quads[4].1[3],
-                quads[4].1[4],
-                quads[4].1[5],
-                quads[5].1[0],
-                quads[5].1[1],
-                quads[5].1[2],
-                quads[5].1[3],
-                quads[5].1[4],
-                quads[5].1[5],
-            ],
-        )
+        let (mut vs, mut is) = ([Self::zeroes(); 24], [0; 36]);
+        for (q, quad) in quads.into_iter().enumerate() {
+            vs[4 * q + 0] = quad.0[0];
+            vs[4 * q + 1] = quad.0[1];
+            vs[4 * q + 2] = quad.0[2];
+            vs[4 * q + 3] = quad.0[3];
+            is[6 * q + 0] = 4 * q as u16 + quad.1[0];
+            is[6 * q + 1] = 4 * q as u16 + quad.1[1];
+            is[6 * q + 2] = 4 * q as u16 + quad.1[2];
+            is[6 * q + 3] = 4 * q as u16 + quad.1[3];
+            is[6 * q + 4] = 4 * q as u16 + quad.1[4];
+            is[6 * q + 5] = 4 * q as u16 + quad.1[5];
+
+            // Flip some vertex orders to get the culling right
+            if q >= 3 {
+                is.swap(6 * q + 1, 6 * q + 2);
+                is.swap(6 * q + 4, 6 * q + 5);
+            }
+        }
+        (vs, is)
     }
 }
 

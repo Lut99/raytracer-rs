@@ -97,12 +97,9 @@ impl World {
             (u32::from(scene.camera.dims.0), u32::from(scene.camera.dims.1)),
             scene.camera.vfov,
             Interval::new(0.1, 100.0),
-            // scene.camera.pos.lookfrom,
-            // scene.camera.pos.lookat,
-            // scene.camera.pos.lookup,
-            math::Vec3::new(300.0, 0.0, 0.0),
-            math::Vec3::new(0.0, 0.0, 0.0),
-            math::Vec3::new(0.0, 1.0, 0.0),
+            scene.camera.pos.lookfrom,
+            scene.camera.pos.lookat,
+            scene.camera.pos.lookup,
         );
 
         // Go through objects
@@ -183,11 +180,7 @@ impl World {
             let mut rec = rec.record_mat(loaded_mat);
             for obj in &self.objs {
                 // Record the object's resources
-                let mut rec = rec.record_obj(obj);
-
-                // Only do vertices for this material _instance_, not just its type
-                let Some(vs) = obj.vs_diffuse.get(&i) else { continue };
-                rec.record_draw(vs);
+                rec.record_obj(obj, i);
             }
         }
     }

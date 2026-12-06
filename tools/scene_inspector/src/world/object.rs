@@ -53,5 +53,23 @@ impl Object {
     }
 
     /// Records this object's resources on the given pass.
-    pub fn record_on(&self, offset: u32, pass: &mut wgpu::RenderPass<'_>) { self.transforms.record_on(offset, pass); }
+    ///
+    /// # Arguments
+    /// - `offset`: The bind group offset for the  transform matrix.
+    /// - `mat_i`: The index of the material which we're rendering.
+    ///
+    /// # Returns
+    /// The number of vertices (as index count) attached.
+    #[track_caller]
+    pub fn record_on(&self, offset: u32, mat_i: usize, pass: &mut wgpu::RenderPass<'_>) -> u32 {
+        let Some(vs) = self.vs_diffuse.get(&mat_i) else { panic!("Unknown material index {mat_i}") };
+
+        // Attach the transform matrix
+        self.transforms.record_on(offset, pass);
+        // Attach the vertices & indices
+        vs.record_on(pass);
+
+        // Return how many were attached
+        vs.len()
+    }
 }
