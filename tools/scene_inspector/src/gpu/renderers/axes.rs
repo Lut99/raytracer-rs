@@ -105,10 +105,7 @@ impl AxisRenderer {
         });
 
         // Build the pipeline, and, therefor, self
-        Self {
-            vertices,
-            pipeline: Pipeline::new("triangle diffuse renderer", device, cam_bind_group_layout, None, None, None, vstate, fstate, pstate),
-        }
+        Self { vertices, pipeline: Pipeline::new("triangle diffuse renderer", device, &[Some(cam_bind_group_layout)], vstate, fstate, pstate) }
     }
 }
 

@@ -344,7 +344,7 @@ impl State {
             });
 
             // Record the pipeline on the pass
-            self.world.record_on(&mut render_pass);
+            self.world.record_on(&self.device, &self.queue, (self.config.width, self.config.height), &mut render_pass);
         }
 
         // Submit the encoder

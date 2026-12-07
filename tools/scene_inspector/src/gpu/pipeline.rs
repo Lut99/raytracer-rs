@@ -14,8 +14,6 @@ use super::Depth;
 /***** LIBRARY *****/
 /// Defines a single "GPU codeblock" that renders a single object/material combination.
 pub struct Pipeline {
-    /// The material's resources layout.
-    mat_bind_group_layout: Option<wgpu::BindGroupLayout>,
     /// The pipeline which this is all about.
     pipeline: wgpu::RenderPipeline,
 }
@@ -27,8 +25,7 @@ impl Pipeline {
     /// # Arguments
     /// - `label`: A debug help for this pipeline to recognize it later.
     /// - `device`: A [`wgpu::Device`] for creating GPU resources on.
-    /// - `cam_bind_group_layout`: The [`wgpu::BindGroupLayout`] for the camera.
-    /// - `mat_bind_group_layout`: The [`wgpu::BindGroupLayout`] for the material.
+    /// - `bind_group_layouts`: Any [`wgpu::BindGroupLayout`]s to attach to the pipeline.
     /// - `vshader`: A [`wgpu::VertexState`] describing how to deal with the input vertices.
     /// - `fshader`: a [`wgpu::FragmentState`] describing how to deal with coloring the input
     ///   vertices.
@@ -40,10 +37,7 @@ impl Pipeline {
     pub fn new(
         label: &'static str,
         device: &wgpu::Device,
-        cam_bind_group_layout: &wgpu::BindGroupLayout,
-        light_bind_group_layout: Option<&wgpu::BindGroupLayout>,
-        trans_bind_group_layout: Option<&wgpu::BindGroupLayout>,
-        mat_bind_group_layout: Option<wgpu::BindGroupLayout>,
+        bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
         vshader: wgpu::VertexState<'_>,
         fshader: Option<wgpu::FragmentState<'_>>,
         pstate: wgpu::PrimitiveState,
@@ -52,7 +46,7 @@ impl Pipeline {
         debug!(target: "Pipeline::new", "Preparing for render pipeline creation...");
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(&format!("{label} pipeline layout")),
-            bind_group_layouts: &[Some(cam_bind_group_layout), light_bind_group_layout, trans_bind_group_layout, mat_bind_group_layout.as_ref()],
+            bind_group_layouts,
             immediate_size: 0,
         });
 
@@ -71,18 +65,12 @@ impl Pipeline {
         });
 
         // Done, create self
-        Self { mat_bind_group_layout, pipeline }
+        Self { pipeline }
     }
 }
 
 // Pipeline
 impl Pipeline {
-    /// Returns the bind group layout for the material.
-    #[inline(always)]
-    pub const fn mat_bind_group_layout(&self) -> Option<&wgpu::BindGroupLayout> { self.mat_bind_group_layout.as_ref() }
-
-
-
     /// Records this pipeline on the given render pass.
     #[inline(always)]
     pub fn record_on(&self, pass: &mut wgpu::RenderPass<'_>) { pass.set_pipeline(&self.pipeline); }

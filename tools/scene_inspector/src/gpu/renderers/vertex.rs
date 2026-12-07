@@ -17,7 +17,8 @@ use crate::world::object::Object;
 /***** LIBRARY *****/
 /// A renderer for vertices with a diffuse material.
 pub struct VertexRenderer<M> {
-    _mat:     PhantomData<M>,
+    _mat: PhantomData<M>,
+    mat_bind_group_layout: Option<wgpu::BindGroupLayout>,
     pipeline: Pipeline,
 }
 
@@ -82,18 +83,16 @@ impl<M: Material> VertexRenderer<M> {
 
         // Build the pipeline and, therefor, self
         Self {
-            _mat:     PhantomData,
+            _mat: PhantomData,
             pipeline: Pipeline::new(
                 "triangle diffuse renderer",
                 device,
-                cam_bind_group_layout,
-                Some(light_bind_group_layout),
-                Some(trans_bind_group_layout),
-                mat_bind_group_layout,
+                &[Some(cam_bind_group_layout), Some(light_bind_group_layout), Some(trans_bind_group_layout), mat_bind_group_layout.as_ref()],
                 vstate,
                 fstate,
                 pstate,
             ),
+            mat_bind_group_layout,
         }
     }
 }
@@ -102,7 +101,7 @@ impl<M: Material> VertexRenderer<M> {
 impl<M> VertexRenderer<M> {
     /// Returns the bind group layout for the material.
     #[inline(always)]
-    pub const fn mat_bind_group_layout(&self) -> Option<&wgpu::BindGroupLayout> { self.pipeline.mat_bind_group_layout() }
+    pub const fn mat_bind_group_layout(&self) -> Option<&wgpu::BindGroupLayout> { self.mat_bind_group_layout.as_ref() }
 }
 
 // GPU

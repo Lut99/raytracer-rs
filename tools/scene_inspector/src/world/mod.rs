@@ -24,7 +24,7 @@ use raytracer::specifications::scene::SceneFile;
 use raytracer::specifications::{materials as rtm, objects as rto, transforms as rtt};
 pub use vertex_list::VertexList;
 
-use crate::gpu::renderers::AxisRenderer;
+use crate::gpu::renderers::{AxisRenderer, UiRenderer};
 use crate::math::Camera;
 use crate::spec::materials::{Diffuse, DiffuseLight};
 use crate::spec::transforms::Transforms;
@@ -79,6 +79,8 @@ pub struct World {
     pub cam:  Camera,
     /// The axis renderer.
     pub axes: Option<AxisRenderer>,
+    /// The UI renderer.
+    pub ui:   Option<UiRenderer>,
 
     // Objects & Materials
     /// All of the lights in the scene.
@@ -96,7 +98,15 @@ impl World {
     /// Constructor for the World that initializes it as empty.
     #[inline(always)]
     pub const fn new(cam: Camera) -> Self {
-        Self { cam, axes: None, lights: LightList::new(), objs: Vec::new(), diffuse: MaterialList::new(), diffuse_light: MaterialList::new() }
+        Self {
+            cam,
+            axes: None,
+            ui: None,
+            lights: LightList::new(),
+            objs: Vec::new(),
+            diffuse: MaterialList::new(),
+            diffuse_light: MaterialList::new(),
+        }
     }
 
     /// Constructor for the World that initializes it from a raytracer scene file.
@@ -164,7 +174,7 @@ impl World {
         let lights = LightList::from_objs(&diffuse_light, &objs);
 
         // Done, create self
-        Self { cam, axes: None, lights, objs, diffuse, diffuse_light }
+        Self { cam, axes: None, ui: None, lights, objs, diffuse, diffuse_light }
     }
 }
 
@@ -177,8 +187,9 @@ impl World {
         let light_bind_group_layout = device.create_bind_group_layout(&LightList::BIND_GROUP_LAYOUT_DESCRIPTOR);
         let trans_bind_group_layout = device.create_bind_group_layout(&Transforms::BIND_GROUP_LAYOUT_DESCRIPTOR);
 
-        // Load the axis renderer.
+        // Load the axis & ui renderers.
         self.axes = Some(AxisRenderer::new(device, surface_format, self.cam.bind_group_layout()));
+        self.ui = Some(UiRenderer::new(device, surface_format));
 
         // Load the lights & objects
         self.lights.load_gpu(device, &light_bind_group_layout);
@@ -196,8 +207,8 @@ impl World {
     /// # Arguments
     /// - `pass`: The [`wgpu::RenderPass`] to write to.
     #[track_caller]
-    pub fn record_on(&self, pass: &mut wgpu::RenderPass) {
-        let Some(axes) = &self.axes else { panic!("Call World::load_gpu() before calling World::record_on()") };
+    pub fn record_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, dims: (u32, u32), pass: &mut wgpu::RenderPass) {
+        let (Some(axes), Some(ui)) = (&self.axes, &mut self.ui) else { panic!("Call World::load_gpu() before calling World::record_on()") };
 
         // Set the camera & lights always at the start
         pass.set_bind_group(0, self.cam.bind_group(), &[]);
@@ -217,5 +228,8 @@ impl World {
                 rec.record_diffuse_light_on(obj, i);
             }
         });
+
+        // Then the UI, as final layer
+        ui.record_on(device, queue, dims, pass);
     }
 }
