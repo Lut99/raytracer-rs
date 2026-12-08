@@ -5,7 +5,7 @@
 //!   Implements a pipeline for the eGUI overlay.
 //
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use epaint::textures as epaintt;
 use log::{debug, error, warn};
@@ -282,11 +282,11 @@ impl UiRenderer {
 
 // GPU
 impl UiRenderer {
-    fn update_texs_set<R>(
+    fn update_texs_set(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        upd: &HashMap<epaint::TextureId, SmallVec<[epaint::ImageDelta; 1]>, R>,
+        upd: impl IntoIterator<Item = (epaint::TextureId, SmallVec<[epaint::ImageDelta; 1]>)>,
     ) {
         for (id, upds) in upd {
             for upd in upds {
@@ -337,13 +337,13 @@ impl UiRenderer {
                     });
 
                     // Store the result for later use!
-                    if self.texs.insert(*id, (tex, bind_group)).is_some() {
+                    if self.texs.insert(id, (tex, bind_group)).is_some() {
                         debug!("Free'd egui texture {id:?}");
                     }
                     debug!("Added egui texture {id:?}");
                 } else {
                     // Get the update pos & current texture
-                    let Some((tex, _)) = self.texs.get(id) else {
+                    let Some((tex, _)) = self.texs.get(&id) else {
                         error!("eGUI requested partial update on non-existing texture {id:?}");
                         continue;
                     };
@@ -373,9 +373,9 @@ impl UiRenderer {
 
 
 
-    fn update_texs_free<R>(&mut self, upd: &HashSet<epaint::TextureId, R>) {
+    fn update_texs_free(&mut self, upd: impl IntoIterator<Item = epaint::TextureId>) {
         for id in upd {
-            if self.texs.remove(id).is_some() {
+            if self.texs.remove(&id).is_some() {
                 debug!("Free'd egui texture {id:?}");
             }
         }
@@ -473,16 +473,13 @@ impl UiRenderer {
 
         /* OUTPUT */
         // Handle the texture updates #1
-        self.update_texs_set(device, queue, &full_output.textures_delta.set);
+        self.update_texs_set(device, queue, full_output.textures_delta.set.drain());
 
         // Paint the resources
         // handle_platform_output(full_output.platform_output);
         self.draw(device, queue, pass, self.ctx.tessellate(full_output.shapes, full_output.pixels_per_point));
 
         // Handle the texture updates #2
-        self.update_texs_free(&full_output.textures_delta.free);
-
-        // Done - wipe the deltas since we applied them all, pinky promise, idk what else they want from me
-        full_output.textures_delta.clear();
+        self.update_texs_free(full_output.textures_delta.free.drain());
     }
 }
