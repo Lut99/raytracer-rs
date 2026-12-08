@@ -445,7 +445,7 @@ impl UiRenderer {
                     pass.draw_indexed(0..mesh.indices.len() as u32, 0, 0..1);
                 },
                 epaint::Primitive::Callback(_) => warn!("Dunno what to do with an epaint::Primitive::Callback ¯\\_(ツ)_/¯"),
-                epaint::Primitive::Clear(_) => unreachable!(),
+                epaint::Primitive::Clear(_) => unreachable!(), // Promised to me by `ClippedPrimitive::primitive`
             }
         }
     }
