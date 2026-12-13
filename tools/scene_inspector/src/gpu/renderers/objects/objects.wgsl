@@ -1,8 +1,8 @@
-//  VERTEX.wgsl
+//  OBJECT.wgsl
 //    by Lut99
 //  
 //  Description:
-//    This file implements the vertex shader for most of the renderers.
+//    This file implements the vertex shader for the object renderer.
 //
 
 

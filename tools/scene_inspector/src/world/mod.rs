@@ -18,14 +18,11 @@ use std::fmt::Debug;
 pub use light_list::LightList;
 use log::{debug, warn};
 pub use material_list::MaterialList;
-use math::Interval;
 use object::Object;
 use raytracer::specifications::scene::SceneFile;
 use raytracer::specifications::{materials as rtm, objects as rto, transforms as rtt};
 pub use vertex_list::VertexList;
 
-use crate::gpu::renderers::{AxisRenderer, UiRenderer};
-use crate::math::Camera;
 use crate::spec::materials::{Diffuse, DiffuseLight};
 use crate::spec::transforms::Transforms;
 
@@ -74,15 +71,6 @@ where
 /***** LIBRARY *****/
 /// A collection of everything renderable in a scene.
 pub struct World {
-    // Misc
-    /// Information about the camera in the World.
-    pub cam:  Camera,
-    /// The axis renderer.
-    pub axes: Option<AxisRenderer>,
-    /// The UI renderer.
-    pub ui:   Option<UiRenderer>,
-
-    // Objects & Materials
     /// All of the lights in the scene.
     pub lights: LightList,
     /// All of the objects to render.
@@ -97,16 +85,8 @@ pub struct World {
 impl World {
     /// Constructor for the World that initializes it as empty.
     #[inline(always)]
-    pub const fn new(cam: Camera) -> Self {
-        Self {
-            cam,
-            axes: None,
-            ui: None,
-            lights: LightList::new(),
-            objs: Vec::new(),
-            diffuse: MaterialList::new(),
-            diffuse_light: MaterialList::new(),
-        }
+    pub const fn new() -> Self {
+        Self { lights: LightList::new(), objs: Vec::new(), diffuse: MaterialList::new(), diffuse_light: MaterialList::new() }
     }
 
     /// Constructor for the World that initializes it from a raytracer scene file.
@@ -118,17 +98,6 @@ impl World {
     /// A new World with the objects in the `scene` loaded in it.
     #[track_caller]
     pub fn from_scene_file(scene: SceneFile) -> Self {
-        // Get the camera settings
-        debug!(target: "World::new", "Creating new Camera...");
-        let cam = Camera::new(
-            (u32::from(scene.camera.dims.0), u32::from(scene.camera.dims.1)),
-            scene.camera.vfov,
-            Interval::new(0.1, 100000.0),
-            scene.camera.pos.lookfrom,
-            scene.camera.pos.lookat,
-            scene.camera.pos.lookup,
-        );
-
         // Go through objects
         debug!(target: "World::new", "Loading scene objects...");
         let mut objs = Vec::new();
@@ -174,23 +143,21 @@ impl World {
         let lights = LightList::from_objs(DiffuseLight::from(scene.environment.background), &diffuse_light, &objs);
 
         // Done, create self
-        Self { cam, axes: None, ui: None, lights, objs, diffuse, diffuse_light }
+        Self { lights, objs, diffuse, diffuse_light }
     }
 }
 
 // GPU
 impl World {
     /// Loads the required GPU resources.
-    pub fn load_gpu(&mut self, device: &wgpu::Device, surface_format: wgpu::TextureFormat) {
-        // Load the camera & transitions bind group layout
-        self.cam.load_gpu(device);
-        let light_bind_group_layout = device.create_bind_group_layout(&LightList::BIND_GROUP_LAYOUT_DESCRIPTOR);
-        let trans_bind_group_layout = device.create_bind_group_layout(&Transforms::BIND_GROUP_LAYOUT_DESCRIPTOR);
-
-        // Load the axis & ui renderers.
-        self.axes = Some(AxisRenderer::new(device, surface_format, self.cam.bind_group_layout()));
-        self.ui = Some(UiRenderer::new(device, surface_format));
-
+    pub fn load_gpu(
+        &mut self,
+        device: &wgpu::Device,
+        light_bind_group_layout: &wgpu::BindGroupLayout,
+        trans_bind_group_layout: &wgpu::BindGroupLayout,
+        diffuse_mat_bind_group_layout: Option<&wgpu::BindGroupLayout>,
+        diffuse_light_mat_bind_group_layout: Option<&wgpu::BindGroupLayout>,
+    ) {
         // Load the lights & objects
         self.lights.load_gpu(device, &light_bind_group_layout);
         for obj in &mut self.objs {
@@ -198,38 +165,7 @@ impl World {
         }
 
         // Load the pipeline(s) and material(s)
-        self.diffuse.load_gpu(device, surface_format, self.cam.bind_group_layout(), &light_bind_group_layout, &trans_bind_group_layout);
-        self.diffuse_light.load_gpu(device, surface_format, self.cam.bind_group_layout(), &light_bind_group_layout, &trans_bind_group_layout);
-    }
-
-    /// Writes all pipelines' draw calls to a render pass.
-    ///
-    /// # Arguments
-    /// - `pass`: The [`wgpu::RenderPass`] to write to.
-    #[track_caller]
-    pub fn record_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, dims: (u32, u32), pass: &mut wgpu::RenderPass) {
-        let (Some(axes), Some(ui)) = (&self.axes, &mut self.ui) else { panic!("Call World::load_gpu() before calling World::record_on()") };
-
-        // Set the camera & lights always at the start
-        pass.set_bind_group(0, self.cam.bind_group(), &[]);
-        pass.set_bind_group(1, self.lights.bind_group(), &[]);
-
-        // Render the axes
-        axes.record_on(pass);
-
-        // Do all materials
-        self.diffuse.record_on(2, pass, |i, mut rec| {
-            for obj in &self.objs {
-                rec.record_diffuse_on(obj, i);
-            }
-        });
-        self.diffuse_light.record_on(2, pass, |i, mut rec| {
-            for obj in &self.objs {
-                rec.record_diffuse_light_on(obj, i);
-            }
-        });
-
-        // Then the UI, as final layer
-        ui.record_on(device, queue, dims, pass);
+        self.diffuse.load_gpu(device, diffuse_mat_bind_group_layout);
+        self.diffuse_light.load_gpu(device, diffuse_light_mat_bind_group_layout);
     }
 }

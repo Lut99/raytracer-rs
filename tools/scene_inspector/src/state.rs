@@ -16,9 +16,10 @@ use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::KeyCode;
 use winit::window::Window;
 
-// use super::gpu::Texture;
 use crate::gpu::Depth;
+use crate::gpu::renderers::{AxesRenderer, ObjectsRenderer, UiRenderer};
 use crate::logic::camera_controller::CameraController;
+use crate::math::Camera;
 use crate::world::World;
 
 
@@ -88,10 +89,18 @@ pub struct State {
     depth_buffer: Depth,
     /// A controller for the camera.
     cam_controller: CameraController,
+    /// The camera being controlled.
+    cam: Camera,
 
     // Pipelines
     /// All of the things we want to render.
     world: World,
+    /// The axis renderer.
+    axes:  AxesRenderer,
+    /// The objects renderer.
+    objs:  ObjectsRenderer,
+    /// The UI renderer.
+    ui:    UiRenderer,
 
     // State
     /// Did we configure the surface yet?
@@ -177,17 +186,30 @@ impl State {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
 
-        // // Load texture related resources
-        // let tex_sampler = Texture::sampler(&device);
-        // let tex_bind_layout = Texture::bind_group_layout(&device);
-
         // Load the depth buffer
         let mut depth_buffer = Depth::new((config.width, config.height));
         depth_buffer.load_gpu(&device);
 
-        // Create the world from the scene
+        // Create the camera
+        let mut cam = Camera::from_scene_file(&scene);
+        cam.load_gpu(&device);
+
+        // Create the renderers from the scene
+        let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
+        let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
+        let ui = UiRenderer::new(&device, surface_format);
+
+        // Create the world
         let mut world = World::from_scene_file(scene);
-        world.load_gpu(&device, surface_format);
+        world.load_gpu(
+            &device,
+            objs.light_bind_group_layout(),
+            objs.trans_bind_group_layout(),
+            objs.diffuse.mat_bind_group_layout(),
+            objs.diffuse_light.mat_bind_group_layout(),
+        );
+
+
 
         // Finally create self
         info!(target: "State::new", "Initialization success");
@@ -199,7 +221,13 @@ impl State {
             surface,
             depth_buffer,
             cam_controller: Default::default(),
+            cam,
+
             world,
+            axes,
+            objs,
+            ui,
+
             is_surface_configured: false,
             last_update: Instant::now(),
             is_mouse_pressed: false,
@@ -280,8 +308,8 @@ impl State {
         self.is_surface_configured = true;
 
         // Also update the camera
-        self.world.cam.proj.resize((width, height));
-        self.world.cam.sync_gpu(&self.queue);
+        self.cam.proj.resize((width, height));
+        self.cam.sync_gpu(&self.queue);
     }
 
     /// Updates the state.
@@ -289,8 +317,8 @@ impl State {
         let since_last_update = self.last_update.elapsed();
         self.last_update = Instant::now();
 
-        self.cam_controller.update_camera(since_last_update, &mut self.world.cam);
-        self.world.cam.sync_gpu(&self.queue);
+        self.cam_controller.update_camera(since_last_update, &mut self.cam);
+        self.cam.sync_gpu(&self.queue);
     }
 
 
@@ -343,8 +371,10 @@ impl State {
                 multiview_mask: None,
             });
 
-            // Record the pipeline on the pass
-            self.world.record_on(&self.device, &self.queue, (self.config.width, self.config.height), &mut render_pass);
+            // Record the renderers
+            self.axes.record_on(&self.cam, &mut render_pass);
+            self.objs.record_on(&self.cam, &self.world, &mut render_pass);
+            self.ui.record_on(&self.device, &self.queue, &mut render_pass);
         }
 
         // Submit the encoder

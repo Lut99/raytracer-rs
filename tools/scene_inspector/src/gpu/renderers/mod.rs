@@ -7,10 +7,10 @@
 
 // Modules
 mod axes;
+mod objects;
 mod ui;
-pub mod vertex;
 
 // Imports & Exports
-pub use axes::{AxisRenderer, AxisVertex};
+pub use axes::{AxesRenderer, AxisVertex};
+pub use objects::ObjectsRenderer;
 pub use ui::UiRenderer;
-pub use vertex::VertexRenderer;

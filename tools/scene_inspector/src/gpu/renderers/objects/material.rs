@@ -1,4 +1,4 @@
-//  RENDERER.rs
+//  MATERIAL RENDERER.rs
 //    by Lut99
 //
 //  Description:
@@ -8,23 +8,23 @@
 
 use std::marker::PhantomData;
 
-use super::super::pipeline::Pipeline;
-use super::super::vertex::Vertex;
+use super::super::super::pipeline::Pipeline;
+use super::super::super::vertex::Vertex;
 use crate::spec::materials::{LoadedMaterial, Material};
 use crate::world::object::Object;
 
 
 /***** LIBRARY *****/
-/// A renderer for vertices with a diffuse material.
-pub struct VertexRenderer<M> {
+/// A renderer for vertices with a specific but generic material `M`.
+pub struct MaterialRenderer<M> {
     _mat: PhantomData<M>,
     mat_bind_group_layout: Option<wgpu::BindGroupLayout>,
     pipeline: Pipeline,
 }
 
 // Constructors
-impl<M: Material> VertexRenderer<M> {
-    /// Creates a new VertexRenderer.
+impl<M: Material> MaterialRenderer<M> {
+    /// Creates a new MaterialRenderer.
     ///
     /// # Arguments
     /// - `device`: A [`wgpu::Device`] for creating GPU resources on.
@@ -32,6 +32,7 @@ impl<M: Material> VertexRenderer<M> {
     ///   has.
     /// - `cam_bind_group_layout`: A [`wgpu::BindGroupLayout`] created by the camera so it may be
     ///   attached in your pipeline.
+    /// - `light_bind_group_layout`: A [`wgpu::BindGroupLayout`] created by the lights list.
     /// - `trans_bind_group_layout`: A [`wgpu::BindGroupLayout`] created by the transition matrix
     ///   so it may be attached in your pipeline.
     pub fn new(
@@ -48,7 +49,7 @@ impl<M: Material> VertexRenderer<M> {
         // Vertex
         let vshader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label:  Some(&format!("triangle diffuse renderer shader module")),
-            source: wgpu::ShaderSource::Wgsl(include_str!("./vertex.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(include_str!("./objects.wgsl").into()),
         });
         let vstate = wgpu::VertexState {
             module: &vshader,
@@ -98,14 +99,14 @@ impl<M: Material> VertexRenderer<M> {
 }
 
 // Access
-impl<M> VertexRenderer<M> {
+impl<M> MaterialRenderer<M> {
     /// Returns the bind group layout for the material.
     #[inline(always)]
     pub const fn mat_bind_group_layout(&self) -> Option<&wgpu::BindGroupLayout> { self.mat_bind_group_layout.as_ref() }
 }
 
 // GPU
-impl<M> VertexRenderer<M> {
+impl<M> MaterialRenderer<M> {
     /// Writes this Pipeline's global part to the given render pass.
     ///
     /// Call the resulting [`PipelineRecord::record_draw()`] to give it objects and data to render.

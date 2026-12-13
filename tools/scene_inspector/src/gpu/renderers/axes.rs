@@ -8,6 +8,7 @@
 use wgpu::util::DeviceExt as _;
 
 use super::super::pipeline::Pipeline;
+use crate::math::Camera;
 
 
 /***** CONSTANTS *****/
@@ -56,13 +57,13 @@ impl AxisVertex {
 
 
 /***** LIBRARY *****/
-pub struct AxisRenderer {
+pub struct AxesRenderer {
     vertices: wgpu::Buffer,
     pipeline: Pipeline,
 }
 
 // Constructor
-impl AxisRenderer {
+impl AxesRenderer {
     pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat, cam_bind_group_layout: &wgpu::BindGroupLayout) -> Self {
         // Prepare the shaders
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -105,15 +106,16 @@ impl AxisRenderer {
         });
 
         // Build the pipeline, and, therefor, self
-        Self { vertices, pipeline: Pipeline::new("triangle diffuse renderer", device, &[Some(cam_bind_group_layout)], vstate, fstate, pstate) }
+        Self { vertices, pipeline: Pipeline::new("axes renderer", device, &[Some(cam_bind_group_layout)], vstate, fstate, pstate) }
     }
 }
 
 // GPU
-impl AxisRenderer {
+impl AxesRenderer {
     /// Records the draw call of the axis renderer on the pipeline.
-    pub fn record_on(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn record_on(&self, cam: &Camera, pass: &mut wgpu::RenderPass<'_>) {
         self.pipeline.record_on(pass);
+        pass.set_bind_group(0, cam.bind_group(), &[]);
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.draw(0..VERTICES.len() as u32, 0..1);
     }

@@ -6,6 +6,8 @@
 //!   instead or rays ¯\_(ツ)_/¯
 //
 
+use log::debug;
+use raytracer::specifications::scene::SceneFile;
 use wgpu::util::DeviceExt;
 
 use super::{Deg, Interval, Mat4, Projection, Vec3, Vec4};
@@ -54,6 +56,27 @@ impl Camera {
     #[inline]
     pub fn new(dims: (u32, u32), vfov: impl Into<Deg>, z: Interval, lookfrom: Vec3, lookat: Vec3, lookup: Vec3) -> Self {
         Self { proj: Projection::new(dims, vfov.into(), z), lookfrom, lookat, lookup, gpu: None }
+    }
+
+    /// Constructor for the World that initializes it from a raytracer scene file.
+    ///
+    /// # Arguments
+    /// - `scene`: A [`SceneFile`] file to load.
+    ///
+    /// # Returns
+    /// A new World with the objects in the `scene` loaded in it.
+    #[track_caller]
+    pub fn from_scene_file(scene: &SceneFile) -> Self {
+        // Get the camera settings
+        debug!(target: "Camera::from_scene_file", "Creating new Camera...");
+        Self::new(
+            (u32::from(scene.camera.dims.0), u32::from(scene.camera.dims.1)),
+            scene.camera.vfov,
+            Interval::new(0.1, 100000.0),
+            scene.camera.pos.lookfrom,
+            scene.camera.pos.lookat,
+            scene.camera.pos.lookup,
+        )
     }
 }
 

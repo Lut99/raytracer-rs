@@ -80,7 +80,9 @@ impl IntoIterator for Mipmaps {
 pub struct UiRenderer {
     // eGUI
     /// The eGUI context to render with.
-    ctx: egui::Context,
+    ctx:   egui::Context,
+    /// The raw input collected to render.
+    input: egui::RawInput,
 
     // GPU
     /// Bind group layout for textures.
@@ -103,6 +105,11 @@ pub struct UiRenderer {
 impl UiRenderer {
     /// Constructor for the UIRenderer.
     pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat) -> Self {
+        // Process into a new raw input
+        let input = egui::RawInput { ..Default::default() };
+
+
+
         // Prepare the bind group layout for textures
         let tex_bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label:   Some("ui texture bind group layout"),
@@ -269,6 +276,8 @@ impl UiRenderer {
         // Done
         Self {
             ctx: Default::default(),
+            input,
+
             tex_bind_group_layout,
             samplers,
             texs: HashMap::new(),
@@ -282,6 +291,12 @@ impl UiRenderer {
 
 // GPU
 impl UiRenderer {
+    pub fn resize(&mut self, dims: (u32, u32)) {
+        self.input.screen_rect = Some(egui::Rect { min: Default::default(), max: egui::Pos2::new(dims.0 as f32, dims.1 as f32) })
+    }
+
+
+
     fn update_texs_set(
         &mut self,
         device: &wgpu::Device,
@@ -371,8 +386,6 @@ impl UiRenderer {
         }
     }
 
-
-
     fn update_texs_free(&mut self, upd: impl IntoIterator<Item = epaint::TextureId>) {
         for id in upd {
             if self.texs.remove(&id).is_some() {
@@ -453,16 +466,9 @@ impl UiRenderer {
 
 
     /// Records this renderer's stuff onto a render pass.
-    pub fn record_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, dims: (u32, u32), pass: &mut wgpu::RenderPass<'_>) {
-        /* INPUT */
-        // Collect the input
-        let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(Default::default(), egui::Vec2 { x: dims.0 as f32, y: dims.1 as f32 })),
-            ..Default::default()
-        };
-
+    pub fn record_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass<'_>) {
         /* DRAW */
-        let mut full_output = self.ctx.run_ui(input, |ui| {
+        let mut full_output = self.ctx.run_ui(self.input.clone(), |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
                 ui.label("Hello world!");
                 if ui.button("Click me").clicked() {
