@@ -197,7 +197,7 @@ impl State {
         // Create the renderers from the scene
         let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
         let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
-        let ui = UiRenderer::new(&device, surface_format);
+        let ui = UiRenderer::new(&device, &config, &window);
 
         // Create the world
         let mut world = World::from_scene_file(scene);
@@ -376,6 +376,9 @@ impl State {
             self.objs.record_on(&self.cam, &self.world, &mut render_pass);
             self.ui.record_on(&self.device, &self.queue, &mut render_pass);
         }
+
+        // Notify the window that we're about to present
+        self.window.pre_present_notify();
 
         // Submit the encoder
         self.queue.submit([encoder.finish()]);

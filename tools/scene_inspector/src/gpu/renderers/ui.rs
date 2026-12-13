@@ -6,6 +6,7 @@
 //
 
 use std::collections::HashMap;
+use std::time::Instant;
 
 use epaint::textures as epaintt;
 use log::{debug, error, warn};
@@ -74,15 +75,35 @@ impl IntoIterator for Mipmaps {
 
 
 
+/// Stores all of the UI's state.
+struct UiState {}
+
+// Constructors
+impl Default for UiState {
+    #[inline(always)]
+    fn default() -> Self { Self::new() }
+}
+impl UiState {
+    /// Constructor for the UI state.
+    #[inline(always)]
+    const fn new() -> Self { Self {} }
+}
+
+
+
 
 
 /***** LIBRARY *****/
 pub struct UiRenderer {
     // eGUI
+    /// The state of the UI.
+    state: UiState,
     /// The eGUI context to render with.
     ctx:   egui::Context,
     /// The raw input collected to render.
     input: egui::RawInput,
+    /// Last draw time for the UI (for animations).
+    time:  Instant,
 
     // GPU
     /// Bind group layout for textures.
@@ -95,8 +116,6 @@ pub struct UiRenderer {
     vbuffer: (Option<wgpu::Buffer>, usize),
     /// Buffered index buffer, to avoid allocating more than necessary.
     ibuffer: (Option<wgpu::Buffer>, usize),
-    /// The pipeline to draw with _without_ textures.
-    pipeline: Pipeline,
     /// The pipeline to draw with _with_ textures.
     pipeline_textured: Pipeline,
 }
@@ -104,9 +123,34 @@ pub struct UiRenderer {
 // Constructors
 impl UiRenderer {
     /// Constructor for the UIRenderer.
-    pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat) -> Self {
+    pub fn new(device: &wgpu::Device, config: &wgpu::SurfaceConfiguration, window: &winit::window::Window) -> Self {
+        // Prepare the eGUI context
+        let ctx: egui::Context = Default::default();
+
+        // Collect information for the new input
+        let mut viewport_info = Default::default();
+        egui_winit::update_viewport_info(&mut viewport_info, &ctx, window, true);
+        let limits = device.limits();
+        let min_texture_side = limits.max_texture_dimension_1d.min(limits.max_texture_dimension_2d).min(limits.max_texture_dimension_3d) as usize;
+        debug!("Minimum texture size: {min_texture_side}");
+
         // Process into a new raw input
-        let input = egui::RawInput { ..Default::default() };
+        let screen_rect = viewport_info.inner_rect;
+        let input = egui::RawInput {
+            viewport_id: egui::ViewportId::ROOT,
+            viewports: [(egui::ViewportId::ROOT, viewport_info)].into_iter().collect(),
+
+            safe_area_insets: None,
+            screen_rect,
+            max_texture_side: Some(min_texture_side),
+            time: None,
+            predicted_dt: 1.0 / 60.0,
+            events: Vec::new(),
+            hovered_files: Vec::new(),
+            dropped_files: Vec::new(),
+            focused: true,
+            system_theme: None,
+        };
 
 
 
@@ -159,63 +203,6 @@ impl UiRenderer {
 
 
 
-        // Prepare the pipeline shaders for the untextured pipeline
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label:  Some("ui renderer shader module"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("./ui.wgsl").into()),
-        });
-
-        // Prepare the vertex state
-        let vstate = wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("vs_main"),
-            compilation_options: Default::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<epaint::Vertex>() as u64,
-                step_mode:    wgpu::VertexStepMode::Vertex,
-                attributes:   &[
-                    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 0 },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x2,
-                        offset: std::mem::size_of::<epaint::Pos2>() as u64,
-                        shader_location: 1,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Uint32,
-                        offset: std::mem::size_of::<epaint::Pos2>() as u64 + std::mem::size_of::<epaint::Pos2>() as u64,
-                        shader_location: 2,
-                    },
-                ],
-            })],
-        };
-
-        // Prepare the fragment state
-        let fstate = Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("fs_main"),
-            compilation_options: Default::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format:     surface_format,
-                blend:      Some(wgpu::BlendState::REPLACE),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        });
-
-        // Prepare the primitive state
-        let pstate = wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            strip_index_format: None,
-            front_face: wgpu::FrontFace::Ccw,
-            cull_mode: None, // See <https://docs.rs/epaint/latest/epaint/struct.Mesh.html#structfield.indices>
-            polygon_mode: wgpu::PolygonMode::Fill,
-            unclipped_depth: false,
-            conservative: false,
-        };
-
-        let pipeline = Pipeline::new("ui untextured renderer", device, &[], vstate, fstate, pstate);
-
-
-
         // Prepare the pipeline shaders for the textured pipeline
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label:  Some("ui renderer shader module"),
@@ -252,7 +239,7 @@ impl UiRenderer {
             entry_point: Some("fs_main"),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format:     surface_format,
+                format:     config.format,
                 blend:      Some(wgpu::BlendState::REPLACE),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -275,17 +262,29 @@ impl UiRenderer {
 
         // Done
         Self {
-            ctx: Default::default(),
+            state: Default::default(),
+            ctx,
             input,
+            time: Instant::now(),
 
             tex_bind_group_layout,
             samplers,
             texs: HashMap::new(),
             vbuffer: (None, 0),
             ibuffer: (None, 0),
-            pipeline,
             pipeline_textured,
         }
+    }
+}
+
+// UI
+impl UiRenderer {
+    /// Draws the UI.
+    fn draw_ui(_state: &mut UiState, ui: &mut egui::Ui) {
+        ui.label("Hello world!");
+        // if ui.button("Click me").clicked() {
+        //     // take some action here
+        // }
     }
 }
 
@@ -386,6 +385,17 @@ impl UiRenderer {
         }
     }
 
+    fn handle_platform_output(&mut self, output: egui::PlatformOutput) {
+        for cmd in output.commands {
+            match cmd {
+                egui::OutputCommand::CopyImage(_) => continue,
+                egui::OutputCommand::CopyText(_) => continue,
+                egui::OutputCommand::OpenUrl(_) => continue,
+                egui::OutputCommand::TextSelectionSettled(_) => continue,
+            }
+        }
+    }
+
     fn update_texs_free(&mut self, upd: impl IntoIterator<Item = epaint::TextureId>) {
         for id in upd {
             if self.texs.remove(&id).is_some() {
@@ -402,7 +412,6 @@ impl UiRenderer {
                 epaint::Primitive::Mesh(mesh) => {
                     /* RESOURCES */
                     // Get the texture
-                    // if mesh.texture_id != epaint::TextureId::Managed(0) {
                     let Some((_, bind_group)) = self.texs.get(&mesh.texture_id) else {
                         error!("Unknown texture ID {:?} requested by eGUI", mesh.texture_id);
                         continue;
@@ -413,10 +422,6 @@ impl UiRenderer {
 
                     // Set the pipeline and remember we're writing textured
                     self.pipeline_textured.record_on(pass);
-                    // } else {
-                    //     // Set the non-textured pipeline for this draw call
-                    //     self.pipeline.record_on(pass);
-                    // }
 
                     /* VERTEX */
                     // Check if we need to (re-)allocate the vertex buffer
@@ -468,13 +473,14 @@ impl UiRenderer {
     /// Records this renderer's stuff onto a render pass.
     pub fn record_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass<'_>) {
         /* DRAW */
-        let mut full_output = self.ctx.run_ui(self.input.clone(), |ui| {
-            egui::CentralPanel::default().show(ui, |ui| {
-                ui.label("Hello world!");
-                if ui.button("Click me").clicked() {
-                    // take some action here
-                }
-            });
+        // Do last-minutes injects into the input
+        let mut input = self.input.clone();
+        input.time = Some(self.time.elapsed().as_secs_f64());
+
+        // Hit the draw call
+        let state = &mut self.state;
+        let mut full_output = self.ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| Self::draw_ui(state, ui));
         });
 
         /* OUTPUT */
@@ -482,6 +488,7 @@ impl UiRenderer {
         self.update_texs_set(device, queue, full_output.textures_delta.set.drain());
 
         // Paint the resources
+        self.handle_platform_output(full_output.platform_output);
         // handle_platform_output(full_output.platform_output);
         self.draw(device, queue, pass, self.ctx.tessellate(full_output.shapes, full_output.pixels_per_point));
 

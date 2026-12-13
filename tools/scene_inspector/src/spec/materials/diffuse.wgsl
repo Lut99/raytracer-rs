@@ -51,7 +51,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // Loop thru all lights
-    var overall_light = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    var overall_light = (1.0 / f32(light_count)) * lights.lights[0][1];
     for (var i: u32 = 1; i < light_count; i++) {
         let pos: vec4<f32> = lights.lights[i][0];
         let color: vec4<f32> = lights.lights[i][1];

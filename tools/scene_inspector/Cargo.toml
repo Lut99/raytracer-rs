@@ -12,6 +12,7 @@ description = "A rasterizer for showing raytracer-rs scenes and debug informatio
 bytemuck = { version = "1.25.0", features = ["derive"] }
 clap = { version = "4.6.0", features = ["derive"] }
 egui = { version = "0.38.0", features = ["default_fonts"] }
+egui-winit = "0.38.0"
 epaint = { version = "0.38.0", features = ["bytemuck"] }
 error-trace = "4.0.0"
 humanlog = { git = "https://github.com/Lut99/humanlog-rs", tag = "v0.2.0" }
