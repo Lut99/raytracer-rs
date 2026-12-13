@@ -171,7 +171,7 @@ impl World {
         }
 
         // Create the lights list from the list of objects
-        let lights = LightList::from_objs(&diffuse_light, &objs);
+        let lights = LightList::from_objs(DiffuseLight::from(scene.environment.background), &diffuse_light, &objs);
 
         // Done, create self
         Self { cam, axes: None, ui: None, lights, objs, diffuse, diffuse_light }

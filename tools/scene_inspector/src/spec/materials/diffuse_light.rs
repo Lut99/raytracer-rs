@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::num::NonZeroU64;
 
-use raytracer::specifications::materials as rtm;
+use raytracer::specifications::{materials as rtm, scene as rts};
 use wgpu::util::DeviceExt as _;
 
 use super::{LoadedMaterial, Material};
@@ -75,5 +75,15 @@ impl From<rtm::DiffuseLight> for DiffuseLight {
     #[inline(always)]
     fn from(value: rtm::DiffuseLight) -> Self {
         Self { color: [value.color.r.min(1.0) as f32, value.color.g.min(1.0) as f32, value.color.b.min(1.0) as f32, value.color.a.min(1.0) as f32] }
+    }
+}
+impl From<rts::Background> for DiffuseLight {
+    #[inline]
+    fn from(value: rts::Background) -> Self {
+        match value {
+            rts::Background::Color(c) => Self { color: [c.r.min(1.0) as f32, c.g.min(1.0) as f32, c.b.min(1.0) as f32, c.a.min(1.0) as f32] },
+            rts::Background::IlluminatedSky => Self { color: [0.5, 0.7, 1.0, 1.0] },
+            rts::Background::None => Self { color: [0.0, 0.0, 0.0, 1.0] },
+        }
     }
 }

@@ -37,12 +37,13 @@ struct VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     const ambient_strength = 0.1;
+    // NOTE: The first light is the ambient lighting stub, always present
     let light_count = arrayLength(&lights.lights);
     let mat_color: vec4<f32> = mat.color;
 
     // First, loop thru all lights and compute the distance of this point to all points
     var total_distance_2 = 0.0;
-    for (var i: u32 = 0; i < light_count; i++) {
+    for (var i: u32 = 1; i < light_count; i++) {
         let pos: vec4<f32> = lights.lights[i][0];
     
         let dist = pos.xyz - in.pos;
@@ -51,7 +52,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Loop thru all lights
     var overall_light = vec4<f32>(0.0, 0.0, 0.0, 0.0);
-    for (var i: u32 = 0; i < light_count; i++) {
+    for (var i: u32 = 1; i < light_count; i++) {
         let pos: vec4<f32> = lights.lights[i][0];
         let color: vec4<f32> = lights.lights[i][1];
 

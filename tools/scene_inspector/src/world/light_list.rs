@@ -5,6 +5,7 @@
 //!   Defines a list of all lights in a scene.
 //
 
+use log::info;
 use wgpu::util::DeviceExt;
 
 use super::material_list::MaterialList;
@@ -27,9 +28,10 @@ impl LightList {
     pub const fn new() -> Self { Self { lights: Vec::new(), gpu: None } }
 
     /// Loads the light list from an already loaded list of objects.
-    pub fn from_objs<'o>(diffuse_light: &MaterialList<DiffuseLight>, objs: impl IntoIterator<Item = &'o Object>) -> Self {
+    pub fn from_objs<'o>(ambient: DiffuseLight, diffuse_light: &MaterialList<DiffuseLight>, objs: impl IntoIterator<Item = &'o Object>) -> Self {
         // Go thru all of the objects with lights
-        let mut lights = Vec::new();
+        // NOTE: We always inject the first light as a strub, representing the ambient lighting
+        let mut lights = vec![[[0.0, 0.0, 0.0, 1.0], ambient.color]];
         for obj in objs {
             for (mat_i, vs) in &obj.vs_diffuse_light {
                 // Compute the average position in all of this
@@ -63,6 +65,8 @@ impl LightList {
     };
 
     pub fn load_gpu(&mut self, device: &wgpu::Device, light_bind_group_layout: &wgpu::BindGroupLayout) {
+        info!("{} light(s) in LightList", self.lights.len());
+
         // Load the lights into a buffer
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label:    Some("lights buffer"),
@@ -85,8 +89,5 @@ impl LightList {
     }
 
     #[inline]
-    pub const fn bind_group(&self) -> &wgpu::BindGroup {
-        let Some(bind_group) = &self.gpu else { panic!("Call LightList::load_gpu() before calling LightList::record_on()") };
-        bind_group
-    }
+    pub const fn bind_group(&self) -> Option<&wgpu::BindGroup> { self.gpu.as_ref() }
 }
