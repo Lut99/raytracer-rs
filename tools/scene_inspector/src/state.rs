@@ -291,25 +291,26 @@ impl State {
     pub fn handle_mouse_scroll(&mut self, _event_loop: &ActiveEventLoop, delta: MouseScrollDelta) { self.cam_controller.handle_mouse_scroll(&delta); }
 
     /// Handles a resize of the internal window.
-    ///
-    /// # Arguments
-    /// - `width`: The new window width.
-    /// - `height`: The new window height.
-    pub fn resize(&mut self, width: u32, height: u32) {
-        if width == 0 || height == 0 {
+    pub fn resize(&mut self) {
+        let inner_size = self.window.inner_size();
+        if inner_size.width == 0 || inner_size.height == 0 {
             return;
         }
 
-        self.config.width = width;
-        self.config.height = height;
-        self.depth_buffer = Depth::new((width, height));
+        // Update the GPU resources
+        self.config.width = inner_size.width;
+        self.config.height = inner_size.height;
+        self.depth_buffer = Depth::new((inner_size.width, inner_size.height));
         self.depth_buffer.load_gpu(&self.device);
         self.surface.configure(&self.device, &self.config);
         self.is_surface_configured = true;
 
         // Also update the camera
-        self.cam.proj.resize((width, height));
+        self.cam.proj.resize((inner_size.width, inner_size.height));
         self.cam.sync_gpu(&self.queue);
+
+        // And the UI
+        self.ui.resize(&self.queue, &self.window);
     }
 
     /// Updates the state.

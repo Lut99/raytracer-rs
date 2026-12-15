@@ -11,6 +11,7 @@ use std::time::Instant;
 use epaint::textures as epaintt;
 use log::{debug, error, warn};
 use smallvec::SmallVec;
+use wgpu::util::DeviceExt as _;
 
 use super::super::pipeline::Pipeline;
 
@@ -91,6 +92,19 @@ impl UiState {
 
 
 
+/// Defines the locals sent to the GPU.
+/// Idea from: <https://github.com/emilk/egui/blob/main/crates/egui-wgpu/src/egui.wgsl>
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(C)]
+struct Locals {
+    /// The width of the window.
+    pub width:  f32,
+    /// The height of the window.
+    pub height: f32,
+}
+
+
+
 
 
 /***** LIBRARY *****/
@@ -105,7 +119,15 @@ pub struct UiRenderer {
     /// Last draw time for the UI (for animations).
     time:  Instant,
 
-    // GPU
+    // GPU - locals
+    /// The locals to sent to the GPU.
+    locals: Locals,
+    /// Buffer for the locals.
+    locals_buffer: wgpu::Buffer,
+    /// Bind group for the locals.
+    locals_bind_group: wgpu::BindGroup,
+
+    // GPU - other
     /// Bind group layout for textures.
     tex_bind_group_layout: wgpu::BindGroupLayout,
     /// Samplers used by all possible requested eGUI configurations
@@ -117,13 +139,14 @@ pub struct UiRenderer {
     /// Buffered index buffer, to avoid allocating more than necessary.
     ibuffer: (Option<wgpu::Buffer>, usize),
     /// The pipeline to draw with _with_ textures.
-    pipeline_textured: Pipeline,
+    pipeline: Pipeline,
 }
 
 // Constructors
 impl UiRenderer {
     /// Constructor for the UIRenderer.
     pub fn new(device: &wgpu::Device, config: &wgpu::SurfaceConfiguration, window: &winit::window::Window) -> Self {
+        /* EGUI PREPARATION */
         // Prepare the eGUI context
         let ctx: egui::Context = Default::default();
 
@@ -135,7 +158,7 @@ impl UiRenderer {
         debug!("Minimum texture size: {min_texture_side}");
 
         // Process into a new raw input
-        let screen_rect = viewport_info.inner_rect;
+        let screen_rect = egui_winit::inner_rect_in_points(window, viewport_info.native_pixels_per_point.unwrap_or(1.0));
         let input = egui::RawInput {
             viewport_id: egui::ViewportId::ROOT,
             viewports: [(egui::ViewportId::ROOT, viewport_info)].into_iter().collect(),
@@ -154,6 +177,38 @@ impl UiRenderer {
 
 
 
+        /* LOCALS */
+        // Build the locals to share with the GPU
+        let inner_size = window.inner_size();
+        let locals = Locals { width: inner_size.width as f32, height: inner_size.height as f32 };
+
+        // Put them in a buffer
+        let locals_bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label:   Some("ui locals bind group layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                count: None,
+            }],
+        });
+        let locals_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label:    Some("ui locals buffer"),
+            contents: bytemuck::cast_slice(&[locals]),
+            usage:    wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let locals_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label:   Some("ui locals bind group"),
+            layout:  &locals_bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding:  0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &locals_buffer, offset: 0, size: None }),
+            }],
+        });
+
+
+
+        /* TEXTURES */
         // Prepare the bind group layout for textures
         let tex_bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label:   Some("ui texture bind group layout"),
@@ -203,10 +258,11 @@ impl UiRenderer {
 
 
 
+        /* PIPELINE */
         // Prepare the pipeline shaders for the textured pipeline
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label:  Some("ui renderer shader module"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("./ui_textured.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(include_str!("./ui.wgsl").into()),
         });
 
         // Prepare the vertex state
@@ -256,10 +312,11 @@ impl UiRenderer {
             conservative: false,
         };
 
-        let pipeline_textured = Pipeline::new("ui textured renderer", device, &[Some(&tex_bind_group_layout)], vstate, fstate, pstate);
+        let pipeline = Pipeline::new("ui renderer", device, &[Some(&locals_bind_group_layout), Some(&tex_bind_group_layout)], vstate, fstate, pstate);
 
 
 
+        /* SELF */
         // Done
         Self {
             state: Default::default(),
@@ -267,12 +324,16 @@ impl UiRenderer {
             input,
             time: Instant::now(),
 
+            locals,
+            locals_buffer,
+            locals_bind_group,
+
             tex_bind_group_layout,
             samplers,
             texs: HashMap::new(),
             vbuffer: (None, 0),
             ibuffer: (None, 0),
-            pipeline_textured,
+            pipeline,
         }
     }
 }
@@ -282,16 +343,25 @@ impl UiRenderer {
     /// Draws the UI.
     fn draw_ui(_state: &mut UiState, ui: &mut egui::Ui) {
         ui.label("Hello world!");
-        // if ui.button("Click me").clicked() {
-        //     // take some action here
-        // }
+        if ui.button("Click me").clicked() {
+            // take some action here
+        }
     }
 }
 
 // GPU
 impl UiRenderer {
-    pub fn resize(&mut self, dims: (u32, u32)) {
-        self.input.screen_rect = Some(egui::Rect { min: Default::default(), max: egui::Pos2::new(dims.0 as f32, dims.1 as f32) })
+    pub fn resize(&mut self, queue: &wgpu::Queue, window: &winit::window::Window) {
+        // Update the input
+        let viewport = self.input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+        egui_winit::update_viewport_info(viewport, &self.ctx, window, false);
+        self.input.screen_rect = egui_winit::inner_rect_in_points(window, viewport.native_pixels_per_point.unwrap_or(1.0));
+
+        // Update the locals shared with the GPU
+        let inner_size = window.inner_size();
+        self.locals.width = inner_size.width as f32 / 4.0;
+        self.locals.height = inner_size.height as f32 / 4.0;
+        queue.write_buffer(&self.locals_buffer, 0, bytemuck::cast_slice(&[self.locals]));
     }
 
 
@@ -407,6 +477,10 @@ impl UiRenderer {
 
 
     fn draw(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass<'_>, primitives: Vec<epaint::ClippedPrimitive>) {
+        // Attach the locals bind group
+        pass.set_bind_group(0, &self.locals_bind_group, &[]);
+
+        // Handle all of the outputted primitives
         for p in primitives {
             match p.primitive {
                 epaint::Primitive::Mesh(mesh) => {
@@ -418,10 +492,10 @@ impl UiRenderer {
                     };
 
                     // Attach the texture to the render pass
-                    pass.set_bind_group(0, bind_group, &[]);
+                    pass.set_bind_group(1, bind_group, &[]);
 
                     // Set the pipeline and remember we're writing textured
-                    self.pipeline_textured.record_on(pass);
+                    self.pipeline.record_on(pass);
 
                     /* VERTEX */
                     // Check if we need to (re-)allocate the vertex buffer
@@ -489,7 +563,6 @@ impl UiRenderer {
 
         // Paint the resources
         self.handle_platform_output(full_output.platform_output);
-        // handle_platform_output(full_output.platform_output);
         self.draw(device, queue, pass, self.ctx.tessellate(full_output.shapes, full_output.pixels_per_point));
 
         // Handle the texture updates #2

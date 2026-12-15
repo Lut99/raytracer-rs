@@ -7,6 +7,11 @@
 
 
 /***** SPEC *****/
+struct Locals {
+    width: f32,
+    height: f32,
+}
+
 struct VertexInput {
     @location(0) pos: vec2<f32>,
     @location(1) uv: vec2<f32>,
@@ -16,6 +21,34 @@ struct VertexInput {
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) color: vec4<f32>,
+    @location(1) uv: vec2<f32>,
+}
+
+
+
+
+
+/***** HELPERS *****/
+/// Unpacks eGUI's logical coordinates to wgpu coordinates.
+/// See: <https://github.com/emilk/egui/blob/main/crates/egui-wgpu/src/egui.wgsl>
+fn position_from_screen(screen_pos: vec2<f32>) -> vec4<f32> {
+    return vec4<f32>(
+        2.0 * screen_pos.x / locals.width - 1.0,
+        1.0 - 2.0 * screen_pos.y / locals.height,
+        0.0,
+        1.0,
+    );
+}
+
+/// Unpacks eGUI's colors to wgpu coordinates.
+/// See: <https://github.com/emilk/egui/blob/main/crates/egui-wgpu/src/egui.wgsl>
+fn unpack_color(color: u32) -> vec4<f32> {
+    return vec4<f32>(
+        f32(color & 255u),
+        f32((color >> 8u) & 255u),
+        f32((color >> 16u) & 255u),
+        f32((color >> 24u) & 255u),
+    ) / 255.0;
 }
 
 
@@ -23,17 +56,24 @@ struct VertexOutput {
 
 
 /***** MAIN *****/
+@group(0) @binding(0) var<uniform> locals: Locals;
+
 @vertex
 fn vs_main(v: VertexInput) -> VertexOutput {
-    let color = unpack4xU8(v.color);
-
     var out: VertexOutput;
-    out.clip_position = vec4<f32>(v.pos, 0.0, 0.0);
-    out.color = vec4<f32>(f32(color.x) / 255.0, f32(color.y) / 255.0, f32(color.z) / 255.0, f32(color.w) / 255.0);
+    out.clip_position = position_from_screen(v.pos);
+    out.color = unpack_color(v.color);
+    out.uv = v.uv;
     return out;
 }
+
+
+
+@group(1) @binding(0) var tex: texture_2d<f32>;
+@group(1) @binding(1) var sam: sampler;
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return in.color;
+    // return textureSample(tex, sam, in.uv);
 }

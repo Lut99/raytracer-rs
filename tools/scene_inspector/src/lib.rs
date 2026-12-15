@@ -128,7 +128,7 @@ impl ApplicationHandler<State> for App {
         // Match the event sent
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => state.resize(size.width, size.height),
+            WindowEvent::Resized(_) => state.resize(),
             WindowEvent::RedrawRequested => {
                 state.update();
                 if let Err(err) = state.render() {
