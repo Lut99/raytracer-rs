@@ -74,6 +74,7 @@ fn vs_main(v: VertexInput) -> VertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return in.color;
-    // return textureSample(tex, sam, in.uv);
+    // Incredible.
+    // <https://github.com/emilk/egui/blob/main/crates/egui-wgpu/src/egui.wgsl>
+    return in.color * textureSample(tex, sam, in.uv);
 }
