@@ -1300,7 +1300,8 @@ dependencies = [
 [[package]]
 name = "humanlog"
 version = "0.3.0"
-source = "git+https://github.com/Lut99/humanlog-rs?rev=cccee9b#cccee9bf8851c31c8b214357a80e157e977f9ef9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "943c9fdf88588f2ce1688163aa1d40d1522a173c69976f8d4558ccc96074a7ba"
 dependencies = [
  "console 0.16.4",
  "jiff",
@@ -3046,7 +3047,7 @@ dependencies = [
  "egui-winit",
  "epaint",
  "error-trace",
- "humanlog 0.2.0 (git+https://github.com/Lut99/humanlog-rs?tag=v0.2.0)",
+ "humanlog 0.3.0",
  "image",
  "log",
  "paste",

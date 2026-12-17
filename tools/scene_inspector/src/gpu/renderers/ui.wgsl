@@ -10,6 +10,7 @@
 struct Locals {
     width: f32,
     height: f32,
+    pixels_per_point: f32,
 }
 
 struct VertexInput {

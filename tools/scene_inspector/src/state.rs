@@ -372,6 +372,9 @@ impl State {
                 multiview_mask: None,
             });
 
+            // // Set the viewport
+            // render_pass.set_viewport(0.0, 0.0, self.config.width as f32, self.config.height as f32, 0.0, 1.0);
+
             // Record the renderers
             self.axes.record_on(&self.cam, &mut render_pass);
             self.objs.record_on(&self.cam, &self.world, &mut render_pass);

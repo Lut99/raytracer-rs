@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use error_trace::toplevel;
-use humanlog::{DebugMode, HumanLogger};
+use humanlog::{DebugMode, HumanLogger, LogWriter, ModulePathFilter};
 use log::{debug, error, info};
 use scene_inspector::App;
 use winit::event_loop::EventLoop;
@@ -45,15 +45,13 @@ pub fn main() -> ExitCode {
     let args = Arguments::parse();
 
     // Setup the logger
-    if let Err(err) = HumanLogger::terminal(if args.trace {
-        DebugMode::Full
-    } else if args.debug {
-        DebugMode::Debug
-    } else {
-        DebugMode::HumanFriendly
-    })
-    .init()
-    {
+    let (mut stdout, stderr) = (LogWriter::stdout(), LogWriter::stderr());
+    stdout
+        .add_module_path_filter(ModulePathFilter::Deny("naga"))
+        .add_module_path_filter(ModulePathFilter::Deny("winit"))
+        .add_module_path_filter(ModulePathFilter::Deny("wgpu"));
+    let debug = DebugMode::from_flags(args.trace, args.debug);
+    if let Err(err) = HumanLogger::new([stdout, stderr], debug).init() {
         eprintln!("WARNING: Failed to setup logger: {err} (no logging for this session)");
     }
     info!("{} - v{}", env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"));

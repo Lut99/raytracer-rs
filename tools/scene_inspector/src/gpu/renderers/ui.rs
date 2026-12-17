@@ -42,6 +42,33 @@ fn epaint_mipmap_to_wgpu(mipmap: Option<epaintt::TextureFilter>) -> wgpu::Mipmap
 
 
 
+/// Translates an eGUI rectangle to a wGPU rectangle we can clip with in a render pass.
+///
+/// Taken from: <https://github.com/emilk/egui/blob/main/crates/egui-wgpu/src/renderer.rs>
+fn egui_rect_to_wgpu(rect: egui::Rect, pixels_per_point: f32, dims: (u32, u32)) -> (u32, u32, u32, u32) {
+    // Transform clip rect to physical pixels:
+    let clip_min_x = pixels_per_point * rect.min.x;
+    let clip_min_y = pixels_per_point * rect.min.y;
+    let clip_max_x = pixels_per_point * rect.max.x;
+    let clip_max_y = pixels_per_point * rect.max.y;
+
+    // Round to integer:
+    let clip_min_x = clip_min_x.round() as u32;
+    let clip_min_y = clip_min_y.round() as u32;
+    let clip_max_x = clip_max_x.round() as u32;
+    let clip_max_y = clip_max_y.round() as u32;
+
+    // Clamp:
+    let clip_min_x = clip_min_x.clamp(0, dims.0);
+    let clip_min_y = clip_min_y.clamp(0, dims.1);
+    let clip_max_x = clip_max_x.clamp(clip_min_x, dims.0);
+    let clip_max_y = clip_max_y.clamp(clip_min_y, dims.1);
+
+    (clip_min_x, clip_min_y, clip_max_x - clip_min_x, clip_max_y - clip_min_y)
+}
+
+
+
 
 
 /***** HELPERS *****/
@@ -98,9 +125,11 @@ impl UiState {
 #[repr(C)]
 struct Locals {
     /// The width of the window.
-    pub width:  f32,
+    pub width: f32,
     /// The height of the window.
     pub height: f32,
+    /// The DPI of the window.
+    pub pixels_per_point: f32,
 }
 
 
@@ -180,7 +209,7 @@ impl UiRenderer {
         /* LOCALS */
         // Build the locals to share with the GPU
         let inner_size = window.inner_size();
-        let locals = Locals { width: inner_size.width as f32, height: inner_size.height as f32 };
+        let locals = Locals { width: inner_size.width as f32, height: inner_size.height as f32, pixels_per_point: window.scale_factor() as f32 };
 
         // Put them in a buffer
         let locals_bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -359,8 +388,9 @@ impl UiRenderer {
 
         // Update the locals shared with the GPU
         let inner_size = window.inner_size();
-        self.locals.width = inner_size.width as f32 / 4.0;
-        self.locals.height = inner_size.height as f32 / 4.0;
+        self.locals.width = inner_size.width as f32;
+        self.locals.height = inner_size.height as f32;
+        self.locals.pixels_per_point = window.scale_factor() as f32;
         queue.write_buffer(&self.locals_buffer, 0, bytemuck::cast_slice(&[self.locals]));
     }
 
@@ -482,7 +512,19 @@ impl UiRenderer {
 
         // Handle all of the outputted primitives
         for p in primitives {
-            match p.primitive {
+            let egui::ClippedPrimitive { primitive, clip_rect } = p;
+
+            // Render only the clipped rectangle
+            // Taken from: <https://github.com/emilk/egui/blob/main/crates/egui-wgpu/src/renderer.rs>
+            let (rx, ry, rw, rh) = egui_rect_to_wgpu(clip_rect, self.locals.pixels_per_point, (self.locals.width as u32, self.locals.height as u32));
+            if rw == 0 || rh == 0 {
+                // Skip rendering zero-sized clip areas
+                continue;
+            }
+            pass.set_scissor_rect(rx, ry, rw, rh);
+
+            // Continue unwrappig
+            match primitive {
                 epaint::Primitive::Mesh(mesh) => {
                     /* RESOURCES */
                     // Get the texture
