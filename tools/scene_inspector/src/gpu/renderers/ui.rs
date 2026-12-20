@@ -14,6 +14,7 @@ use smallvec::SmallVec;
 use wgpu::util::DeviceExt as _;
 
 use super::super::pipeline::Pipeline;
+use super::super::texture::Depth;
 
 
 /***** HELPER FUNCTIONS *****/
@@ -41,6 +42,19 @@ fn epaint_mipmap_to_wgpu(mipmap: Option<epaintt::TextureFilter>) -> wgpu::Mipmap
 }
 
 
+
+/// Prepares the inner size of a window using a window.
+///
+/// From: <https://github.com/emilk/egui/blob/main/crates/egui-winit/src/lib.rs>
+fn get_window_screen_rect(ctx: &egui::Context, window: &winit::window::Window) -> Option<egui::Rect> {
+    // On Windows, a minimized window will have 0 width and height.
+    // See: https://github.com/rust-windowing/winit/issues/208
+    // This solves an issue where egui window positions would be changed when minimizing on Windows.
+    let screen_size_in_pixels = egui_winit::screen_size_in_pixels(window);
+    let screen_size_in_points = screen_size_in_pixels / egui_winit::pixels_per_point(ctx, window);
+
+    (screen_size_in_points.x > 0.0 && screen_size_in_points.y > 0.0).then(|| egui::Rect::from_min_size(egui::Pos2::ZERO, screen_size_in_points))
+}
 
 /// Translates an eGUI rectangle to a wGPU rectangle we can clip with in a render pass.
 ///
@@ -174,7 +188,7 @@ pub struct UiRenderer {
 // Constructors
 impl UiRenderer {
     /// Constructor for the UIRenderer.
-    pub fn new(device: &wgpu::Device, config: &wgpu::SurfaceConfiguration, window: &winit::window::Window) -> Self {
+    pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat, window: &winit::window::Window) -> Self {
         /* EGUI PREPARATION */
         // Prepare the eGUI context
         let ctx: egui::Context = Default::default();
@@ -183,18 +197,18 @@ impl UiRenderer {
         let mut viewport_info = Default::default();
         egui_winit::update_viewport_info(&mut viewport_info, &ctx, window, true);
         let limits = device.limits();
-        let min_texture_side = limits.max_texture_dimension_1d.min(limits.max_texture_dimension_2d).min(limits.max_texture_dimension_3d) as usize;
-        debug!("Minimum texture size: {min_texture_side}");
+        let max_texture_size = limits.max_texture_dimension_1d.min(limits.max_texture_dimension_2d) as usize;
+        debug!("Maximum texture size: {max_texture_size}");
 
         // Process into a new raw input
-        let screen_rect = egui_winit::inner_rect_in_points(window, viewport_info.native_pixels_per_point.unwrap_or(1.0));
+        let screen_rect = get_window_screen_rect(&ctx, window);
         let input = egui::RawInput {
             viewport_id: egui::ViewportId::ROOT,
             viewports: [(egui::ViewportId::ROOT, viewport_info)].into_iter().collect(),
 
             safe_area_insets: None,
             screen_rect,
-            max_texture_side: Some(min_texture_side),
+            max_texture_side: Some(max_texture_size),
             time: None,
             predicted_dt: 1.0 / 60.0,
             events: Vec::new(),
@@ -324,7 +338,7 @@ impl UiRenderer {
             entry_point: Some("fs_main"),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format:     config.format,
+                format:     surface_format,
                 blend:      Some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -341,7 +355,22 @@ impl UiRenderer {
             conservative: false,
         };
 
-        let pipeline = Pipeline::new("ui renderer", device, &[Some(&locals_bind_group_layout), Some(&tex_bind_group_layout)], vstate, fstate, pstate);
+        // Prepare the depth stencil state
+        let dstate = Some(wgpu::DepthStencilState {
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Always),
+            ..Depth::depth_stencil_state()
+        });
+
+        let pipeline = Pipeline::with_dstate(
+            "ui renderer",
+            device,
+            &[Some(&locals_bind_group_layout), Some(&tex_bind_group_layout)],
+            vstate,
+            fstate,
+            pstate,
+            dstate,
+        );
 
 
 
@@ -371,12 +400,10 @@ impl UiRenderer {
 impl UiRenderer {
     /// Draws the UI.
     fn draw_ui(_state: &mut UiState, ui: &mut egui::Ui) {
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.label("Hello world!");
-            if ui.button("Click me").clicked() {
-                // take some action here
-            }
-        });
+        ui.label("Hello world!");
+        if ui.button("Click me").clicked() {
+            // take some action here
+        }
     }
 }
 
@@ -386,7 +413,7 @@ impl UiRenderer {
         // Update the input
         let viewport = self.input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
         egui_winit::update_viewport_info(viewport, &self.ctx, window, false);
-        self.input.screen_rect = egui_winit::inner_rect_in_points(window, viewport.native_pixels_per_point.unwrap_or(1.0));
+        self.input.screen_rect = get_window_screen_rect(&self.ctx, window);
 
         // Update the locals shared with the GPU
         let inner_size = window.inner_size();
@@ -421,7 +448,7 @@ impl UiRenderer {
                         mip_level_count: 1,
                         sample_count: 1,
                         dimension: wgpu::TextureDimension::D2,
-                        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                        format: wgpu::TextureFormat::Rgba8Unorm,
                         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                         view_formats: &[],
                     });
@@ -598,7 +625,9 @@ impl UiRenderer {
         // Hit the draw call
         let state = &mut self.state;
         let mut full_output = self.ctx.run_ui(input, |ui| {
-            egui::CentralPanel::default().show(ui, |ui| Self::draw_ui(state, ui));
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(5.0))
+                .show(ui, |ui| Self::draw_ui(state, ui));
         });
 
         /* OUTPUT */

@@ -170,7 +170,7 @@ impl State {
         let surface_format = surface_caps
             .formats
             .iter()
-            .find(|f| f.is_srgb())
+            .find(|f| matches!(f, wgpu::TextureFormat::Rgba8UnormSrgb))
             .copied()
             .or_else(|| surface_caps.formats.get(0).copied())
             .ok_or(Error::NoSurfaceFormats)?;
@@ -181,7 +181,7 @@ impl State {
             height: size.height,
             present_mode: surface_caps.present_modes.get(0).copied().ok_or(Error::NoSurfacePresentModes)?,
             alpha_mode: surface_caps.alpha_modes.get(0).copied().ok_or(Error::NoSurfaceAlphaModes)?,
-            view_formats: Vec::new(),
+            view_formats: vec![wgpu::TextureFormat::Rgba8Unorm, wgpu::TextureFormat::Rgba8UnormSrgb],
             desired_maximum_frame_latency: 2,
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
@@ -197,7 +197,7 @@ impl State {
         // Create the renderers from the scene
         let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
         let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
-        let ui = UiRenderer::new(&device, &config, &window);
+        let ui = UiRenderer::new(&device, wgpu::TextureFormat::Rgba8Unorm, &window);
 
         // Create the world
         let mut world = World::from_scene_file(scene);
@@ -359,15 +359,18 @@ impl State {
             wgpu::CurrentSurfaceTexture::Lost => return Err(Error::SurfaceLost),
         };
 
+
+
         // Create a view to the surface texture
-        let view = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view =
+            output.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(wgpu::TextureFormat::Rgba8UnormSrgb), ..Default::default() });
 
         // Build the encoder that creates the command buffer for rendering
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("render encoder") });
         {
             // Create the render pass
             let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("render pass"),
+                label: Some("3D render pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
                     resolve_target: None,
@@ -380,20 +383,48 @@ impl State {
                 multiview_mask: None,
             });
 
-            // // Set the viewport
-            // render_pass.set_viewport(0.0, 0.0, self.config.width as f32, self.config.height as f32, 0.0, 1.0);
-
             // Record the renderers
             self.axes.record_on(&self.cam, &mut render_pass);
             self.objs.record_on(&self.cam, &self.world, &mut render_pass);
+        }
+        self.queue.submit([encoder.finish()]);
+
+
+
+        // Create a view to the surface texture
+        let view = output.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(wgpu::TextureFormat::Rgba8Unorm), ..Default::default() });
+
+        // Do a second command encoder using a NON-SRGB view on the output texture (for the UI, who
+        // prefers the linear space)
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("render encoder") });
+        {
+            // Create the render pass
+            let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("ui render pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: Some(self.depth_buffer.attachment()),
+                occlusion_query_set: None,
+                timestamp_writes: None,
+                multiview_mask: None,
+            });
+
+            // Set the viewport
+            render_pass.set_viewport(0.0, 0.0, self.config.width as f32, self.config.height as f32, 0.0, 1.0);
+
+            // Record the renderers
             self.ui.record_on(&self.device, &self.queue, &mut render_pass);
         }
-
-        // Notify the window that we're about to present
-        self.window.pre_present_notify();
-
-        // Submit the encoder
         self.queue.submit([encoder.finish()]);
+
+
+
+        // Notify the window that we're about to present (and then do so)
+        self.window.pre_present_notify();
         self.queue.present(output);
 
         // Done
