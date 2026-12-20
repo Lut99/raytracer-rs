@@ -17,7 +17,6 @@ pub mod world;
 
 // Imports
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use error_trace::{ErrorTrace as _, toplevel};
 use log::{debug, error, info};
@@ -28,7 +27,7 @@ use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, KeyEvent, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::PhysicalKey;
-use winit::window::{Window, WindowId};
+use winit::window::WindowId;
 
 
 /***** LIBRARY *****/
@@ -58,19 +57,6 @@ impl ApplicationHandler<State> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         info!("Resuming App...");
 
-        // Create a new window for us
-        debug!("Creating window...");
-        let mut window_attrs = Window::default_attributes();
-        window_attrs.active = true;
-        window_attrs.visible = true;
-        let window = match event_loop.create_window(window_attrs) {
-            Ok(window) => Arc::new(window),
-            Err(err) => {
-                error!("{}", toplevel!(("Failed to create window"), err));
-                return;
-            },
-        };
-
         // Create a new state with that window and that's it
         if self.state.is_none() {
             debug!("Loading scene file {:?}...", self.scene);
@@ -92,7 +78,7 @@ impl ApplicationHandler<State> for App {
             }
 
             debug!("Creating state...");
-            self.state = match pollster::block_on(State::new(window, scene)) {
+            self.state = match pollster::block_on(State::new(event_loop, scene)) {
                 Ok(state) => Some(state),
                 Err(err) => {
                     error!("{}", toplevel!(("Failed to create state"), err));
@@ -125,14 +111,32 @@ impl ApplicationHandler<State> for App {
         // Extract the internal state, or do nothing
         let Some(state) = &mut self.state else { return };
 
+        // First check if eGUI wants to hijack the events
+        let res = state.handle_ui_event(event_loop, &event);
+        if res.consumed {
+            // Render if requested!
+            if res.repaint {
+                state.update();
+                if let Err(err) = state.render() {
+                    error!("{}", toplevel!(("Failed to run a render pass"), err));
+                    event_loop.exit();
+                }
+            }
+            return;
+        }
+
         // Match the event sent
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                state.cleanup();
+                event_loop.exit()
+            },
             WindowEvent::Resized(_) => state.resize(),
             WindowEvent::RedrawRequested => {
                 state.update();
                 if let Err(err) = state.render() {
                     error!("{}", toplevel!(("Failed to run a render pass"), err));
+                    state.cleanup();
                     event_loop.exit();
                 }
             },

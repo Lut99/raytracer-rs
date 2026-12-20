@@ -6,7 +6,6 @@
 //
 
 use std::collections::HashMap;
-use std::time::Instant;
 
 use epaint::textures as epaintt;
 use log::{debug, error, warn};
@@ -43,18 +42,18 @@ fn epaint_mipmap_to_wgpu(mipmap: Option<epaintt::TextureFilter>) -> wgpu::Mipmap
 
 
 
-/// Prepares the inner size of a window using a window.
-///
-/// From: <https://github.com/emilk/egui/blob/main/crates/egui-winit/src/lib.rs>
-fn get_window_screen_rect(ctx: &egui::Context, window: &winit::window::Window) -> Option<egui::Rect> {
-    // On Windows, a minimized window will have 0 width and height.
-    // See: https://github.com/rust-windowing/winit/issues/208
-    // This solves an issue where egui window positions would be changed when minimizing on Windows.
-    let screen_size_in_pixels = egui_winit::screen_size_in_pixels(window);
-    let screen_size_in_points = screen_size_in_pixels / egui_winit::pixels_per_point(ctx, window);
-
-    (screen_size_in_points.x > 0.0 && screen_size_in_points.y > 0.0).then(|| egui::Rect::from_min_size(egui::Pos2::ZERO, screen_size_in_points))
-}
+// /// Prepares the inner size of a window using a window.
+// ///
+// /// From: <https://github.com/emilk/egui/blob/main/crates/egui-winit/src/lib.rs>
+// fn get_window_screen_rect(ctx: &egui::Context, window: &winit::window::Window) -> Option<egui::Rect> {
+//     // On Windows, a minimized window will have 0 width and height.
+//     // See: https://github.com/rust-windowing/winit/issues/208
+//     // This solves an issue where egui window positions would be changed when minimizing on Windows.
+//     let screen_size_in_pixels = egui_winit::screen_size_in_pixels(window);
+//     let screen_size_in_points = screen_size_in_pixels / egui_winit::pixels_per_point(ctx, window);
+//
+//     (screen_size_in_points.x > 0.0 && screen_size_in_points.y > 0.0).then(|| egui::Rect::from_min_size(egui::Pos2::ZERO, screen_size_in_points))
+// }
 
 /// Translates an eGUI rectangle to a wGPU rectangle we can clip with in a render pass.
 ///
@@ -117,22 +116,6 @@ impl IntoIterator for Mipmaps {
 
 
 
-/// Stores all of the UI's state.
-struct UiState {}
-
-// Constructors
-impl Default for UiState {
-    #[inline(always)]
-    fn default() -> Self { Self::new() }
-}
-impl UiState {
-    /// Constructor for the UI state.
-    #[inline(always)]
-    const fn new() -> Self { Self {} }
-}
-
-
-
 /// Defines the locals sent to the GPU.
 /// Idea from: <https://github.com/emilk/egui/blob/main/crates/egui-wgpu/src/egui.wgsl>
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -153,14 +136,10 @@ struct Locals {
 /***** LIBRARY *****/
 pub struct UiRenderer {
     // eGUI
-    /// The state of the UI.
-    state: UiState,
-    /// The eGUI context to render with.
+    /// The [`egui::Context`] to use for the UI.
     ctx:   egui::Context,
-    /// The raw input collected to render.
-    input: egui::RawInput,
-    /// Last draw time for the UI (for animations).
-    time:  Instant,
+    /// The [`egui_winit`] state to use to process inputs.
+    state: Option<egui_winit::State>,
 
     // GPU - locals
     /// The locals to sent to the GPU.
@@ -185,38 +164,44 @@ pub struct UiRenderer {
     pipeline: Pipeline,
 }
 
+// State
+impl UiRenderer {
+    /// Cleans up resources in the state that must be destroyed first.
+    ///
+    /// See: <https://github.com/emilk/egui/issues/7369>
+    #[inline(always)]
+    pub fn cleanup(&mut self) { drop(self.state.take()); }
+}
+
 // Constructors
 impl UiRenderer {
     /// Constructor for the UIRenderer.
-    pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat, window: &winit::window::Window) -> Self {
+    pub fn new(
+        event_loop: &winit::event_loop::ActiveEventLoop,
+        window: &winit::window::Window,
+        device: &wgpu::Device,
+        surface_format: wgpu::TextureFormat,
+    ) -> Self {
         /* EGUI PREPARATION */
-        // Prepare the eGUI context
-        let ctx: egui::Context = Default::default();
+        // Prepare the context
+        let ctx = egui::Context::default();
 
-        // Collect information for the new input
-        let mut viewport_info = Default::default();
-        egui_winit::update_viewport_info(&mut viewport_info, &ctx, window, true);
+        // Prepare the state
         let limits = device.limits();
         let max_texture_size = limits.max_texture_dimension_1d.min(limits.max_texture_dimension_2d) as usize;
         debug!("Maximum texture size: {max_texture_size}");
+        let mut state = egui_winit::State::new(
+            ctx.clone(),
+            egui::ViewportId::ROOT,
+            &event_loop,
+            Some(window.scale_factor() as f32),
+            event_loop.system_theme(),
+            Some(max_texture_size),
+        );
 
-        // Process into a new raw input
-        let screen_rect = get_window_screen_rect(&ctx, window);
-        let input = egui::RawInput {
-            viewport_id: egui::ViewportId::ROOT,
-            viewports: [(egui::ViewportId::ROOT, viewport_info)].into_iter().collect(),
-
-            safe_area_insets: None,
-            screen_rect,
-            max_texture_side: Some(max_texture_size),
-            time: None,
-            predicted_dt: 1.0 / 60.0,
-            events: Vec::new(),
-            hovered_files: Vec::new(),
-            dropped_files: Vec::new(),
-            focused: true,
-            system_theme: None,
-        };
+        // Update the viewport info
+        let input = state.egui_input_mut();
+        egui_winit::update_viewport_info(input.viewports.get_mut(&input.viewport_id).unwrap(), &ctx, window, false);
 
 
 
@@ -377,10 +362,8 @@ impl UiRenderer {
         /* SELF */
         // Done
         Self {
-            state: Default::default(),
             ctx,
-            input,
-            time: Instant::now(),
+            state: Some(state),
 
             locals,
             locals_buffer,
@@ -399,7 +382,7 @@ impl UiRenderer {
 // UI
 impl UiRenderer {
     /// Draws the UI.
-    fn draw_ui(_state: &mut UiState, ui: &mut egui::Ui) {
+    fn draw_ui(ui: &mut egui::Ui) {
         ui.label("Hello world!");
         if ui.button("Click me").clicked() {
             // take some action here
@@ -409,11 +392,20 @@ impl UiRenderer {
 
 // GPU
 impl UiRenderer {
-    pub fn resize(&mut self, queue: &wgpu::Queue, window: &winit::window::Window) {
-        // Update the input
-        let viewport = self.input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
-        egui_winit::update_viewport_info(viewport, &self.ctx, window, false);
-        self.input.screen_rect = get_window_screen_rect(&self.ctx, window);
+    #[inline(always)]
+    pub fn on_window_event(&mut self, window: &winit::window::Window, event: &winit::event::WindowEvent) -> egui_winit::EventResponse {
+        // NOTE: If the parent has already cleaned the s tate up, then there's not much to do anymore...
+        let Some(state) = &mut self.state else { return egui_winit::EventResponse { consumed: false, repaint: false } };
+        state.on_window_event(window, event)
+    }
+
+    pub fn resize(&mut self, window: &winit::window::Window, queue: &wgpu::Queue) {
+        // NOTE: If the parent has already cleaned the s tate up, then there's not much to do anymore...
+        let Some(state) = &mut self.state else { return };
+
+        // Update the viewport information
+        let input = state.egui_input_mut();
+        egui_winit::update_viewport_info(input.viewports.entry(input.viewport_id).or_default(), &self.ctx, window, false);
 
         // Update the locals shared with the GPU
         let inner_size = window.inner_size();
@@ -616,18 +608,18 @@ impl UiRenderer {
 
 
     /// Records this renderer's stuff onto a render pass.
-    pub fn record_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass<'_>) {
-        /* DRAW */
-        // Do last-minutes injects into the input
-        let mut input = self.input.clone();
-        input.time = Some(self.time.elapsed().as_secs_f64());
+    pub fn record_on(&mut self, window: &winit::window::Window, device: &wgpu::Device, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass<'_>) {
+        // NOTE: If the parent has already cleaned the s tate up, then there's not much to do anymore...
+        let Some(state) = &mut self.state else { return };
 
+        /* DRAW */
         // Hit the draw call
-        let state = &mut self.state;
+        let input = state.take_egui_input(window);
         let mut full_output = self.ctx.run_ui(input, |ui| {
-            egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(5.0))
-                .show(ui, |ui| Self::draw_ui(state, ui));
+            // egui::CentralPanel::default()
+            //     .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(5.0))
+            //     .show(ui, |ui| Self::draw_ui(ui));
+            Self::draw_ui(ui)
         });
 
         /* OUTPUT */

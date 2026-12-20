@@ -49,6 +49,8 @@ pub enum Error {
     SurfaceLost,
     #[error("Failed to load texture")]
     TextureLoad(#[source] super::gpu::texture::Error),
+    #[error("Failed to create window")]
+    Window(#[source] winit::error::OsError),
 }
 
 // Conversion
@@ -116,13 +118,19 @@ impl State {
     /// Creates a new State.
     ///
     /// # Arguments
-    /// - `window`: A [`Window`] to build the app around.
+    /// - `event_loop`: The [`ActiveEventLoop`] to use for creating windows.
     /// - `scene`: A [`SceneFile`] to render.
     ///
     /// # Returns
     /// A new State.
     #[inline]
-    pub async fn new(window: Arc<Window>, scene: SceneFile) -> Result<Self, Error> {
+    pub async fn new(event_loop: &ActiveEventLoop, scene: SceneFile) -> Result<Self, Error> {
+        // Create a new window for us
+        debug!(target: "State::new", "Creating window...");
+        let mut window_attrs = Window::default_attributes();
+        window_attrs.active = true;
+        window_attrs.visible = true;
+        let window = Arc::new(event_loop.create_window(window_attrs).map_err(Error::Window)?);
         let size = window.inner_size();
         debug!(target: "State::new", "Input window size: {}x{}", size.width, size.height);
 
@@ -197,7 +205,7 @@ impl State {
         // Create the renderers from the scene
         let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
         let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
-        let ui = UiRenderer::new(&device, wgpu::TextureFormat::Rgba8Unorm, &window);
+        let ui = UiRenderer::new(event_loop, &window, &device, wgpu::TextureFormat::Rgba8Unorm);
 
         // Create the world
         let mut world = World::from_scene_file(scene);
@@ -235,9 +243,30 @@ impl State {
     }
 }
 
+// State
+impl State {
+    /// Cleans up resources in the state that must be destroyed first.
+    ///
+    /// See: <https://github.com/emilk/egui/issues/7369>
+    #[inline(always)]
+    pub fn cleanup(&mut self) { self.ui.cleanup(); }
+}
+
 // Events
 impl State {
     // Updating
+    /// Handles an arbitrary window event.
+    ///
+    /// This is used to handle eGUI events.
+    ///
+    /// # Returns
+    /// An [`egui_winit::EventResponse`] detailling if a repaint should happen and if the event
+    /// should by handled by normal game logic instead.
+    #[inline(always)]
+    pub fn handle_ui_event(&mut self, _event_loop: &ActiveEventLoop, event: &winit::event::WindowEvent) -> egui_winit::EventResponse {
+        self.ui.on_window_event(&self.window, event)
+    }
+
     /// Handles key presses.
     ///
     /// # Arguments
@@ -318,7 +347,7 @@ impl State {
         self.cam.sync_gpu(&self.queue);
 
         // And the UI
-        self.ui.resize(&self.queue, &self.window);
+        self.ui.resize(&self.window, &self.queue);
     }
 
     /// Updates the state.
@@ -417,7 +446,7 @@ impl State {
             render_pass.set_viewport(0.0, 0.0, self.config.width as f32, self.config.height as f32, 0.0, 1.0);
 
             // Record the renderers
-            self.ui.record_on(&self.device, &self.queue, &mut render_pass);
+            self.ui.record_on(&self.window, &self.device, &self.queue, &mut render_pass);
         }
         self.queue.submit([encoder.finish()]);
 
