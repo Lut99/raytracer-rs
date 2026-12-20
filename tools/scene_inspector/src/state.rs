@@ -290,6 +290,14 @@ impl State {
     /// - `delta`: A [`MouseScrollDelta`] describing the move.
     pub fn handle_mouse_scroll(&mut self, _event_loop: &ActiveEventLoop, delta: MouseScrollDelta) { self.cam_controller.handle_mouse_scroll(&delta); }
 
+    /// Handles focus changes.
+    ///
+    /// # Arguments
+    /// - `event_loop`: The [`ActiveEventLoop`] that we can use to communicate with the rest of
+    ///   the app.
+    /// - `focused`: Whether or not we gained focus (true) or lost it (false).
+    pub fn handle_focus_change(&mut self, _event_loop: &ActiveEventLoop, focused: bool) { self.cam_controller.focus_change(focused); }
+
     /// Handles a resize of the internal window.
     pub fn resize(&mut self) {
         let inner_size = self.window.inner_size();

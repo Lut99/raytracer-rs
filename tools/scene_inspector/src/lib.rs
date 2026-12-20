@@ -145,6 +145,10 @@ impl ApplicationHandler<State> for App {
             WindowEvent::MouseWheel { delta, .. } => {
                 state.handle_mouse_scroll(event_loop, delta);
             },
+            WindowEvent::Focused(focused) => {
+                state.handle_focus_change(event_loop, focused);
+            },
+
             _ => return,
         }
     }

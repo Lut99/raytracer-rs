@@ -371,10 +371,12 @@ impl UiRenderer {
 impl UiRenderer {
     /// Draws the UI.
     fn draw_ui(_state: &mut UiState, ui: &mut egui::Ui) {
-        ui.label("Hello world!");
-        if ui.button("Click me").clicked() {
-            // take some action here
-        }
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.label("Hello world!");
+            if ui.button("Click me").clicked() {
+                // take some action here
+            }
+        });
     }
 }
 
