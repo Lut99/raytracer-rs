@@ -17,6 +17,7 @@ use winit::keyboard::KeyCode;
 use winit::window::Window;
 
 use crate::gpu::Depth;
+use crate::gpu::renderers::ui::{UiOutput, UiState};
 use crate::gpu::renderers::{AxesRenderer, ObjectsRenderer, UiRenderer};
 use crate::logic::camera_controller::CameraController;
 use crate::math::Camera;
@@ -205,7 +206,7 @@ impl State {
         // Create the renderers from the scene
         let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
         let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
-        let ui = UiRenderer::new(event_loop, &window, &device, wgpu::TextureFormat::Rgba8Unorm);
+        let ui = UiRenderer::new(event_loop, &window, &device, wgpu::TextureFormat::Rgba8Unorm, UiState::new(5.0));
 
         // Create the world
         let mut world = World::from_scene_file(scene);
@@ -228,7 +229,7 @@ impl State {
             queue,
             surface,
             depth_buffer,
-            cam_controller: Default::default(),
+            cam_controller: CameraController::new(5.0, 1.0),
             cam,
 
             world,
@@ -264,7 +265,27 @@ impl State {
     /// should by handled by normal game logic instead.
     #[inline(always)]
     pub fn handle_ui_event(&mut self, _event_loop: &ActiveEventLoop, event: &winit::event::WindowEvent) -> egui_winit::EventResponse {
-        self.ui.on_window_event(&self.window, event)
+        // Special catch: remember if it's a mouse click event...!
+        let is_mouse_click: bool = matches!(event, winit::event::WindowEvent::MouseInput { .. });
+
+        // Handle as normal
+        let res = self.ui.on_window_event(&self.window, event);
+
+        // Trigger a mouse lost if eGUI didn't care about this click - and vice versa
+        if is_mouse_click {
+            self.ui.handle_focus_change(res.consumed);
+        }
+
+        // Return
+        res
+    }
+
+    /// Handles the output of the UI.
+    pub fn handle_ui_output(&mut self, _event_loop: &ActiveEventLoop, out: UiOutput) {
+        if let Some(cam_speed) = out.cam_speed {
+            self.cam_controller.speed = cam_speed as f64;
+            debug!(target: "State::handle_ui_output", "Updated camera speed to {cam_speed}");
+        }
     }
 
     /// Handles key presses.
@@ -294,7 +315,7 @@ impl State {
     /// - `state`: The [`MouseState`] that describes the update.
     pub fn handle_mouse(&mut self, _event_loop: &ActiveEventLoop, button: MouseButton, state: ElementState) {
         match button {
-            MouseButton::Left => self.is_mouse_pressed = state.is_pressed(),
+            MouseButton::Right => self.is_mouse_pressed = state.is_pressed(),
             _ => return,
         }
     }
@@ -325,7 +346,10 @@ impl State {
     /// - `event_loop`: The [`ActiveEventLoop`] that we can use to communicate with the rest of
     ///   the app.
     /// - `focused`: Whether or not we gained focus (true) or lost it (false).
-    pub fn handle_focus_change(&mut self, _event_loop: &ActiveEventLoop, focused: bool) { self.cam_controller.focus_change(focused); }
+    pub fn handle_focus_change(&mut self, _event_loop: &ActiveEventLoop, focused: bool) {
+        self.cam_controller.focus_change(focused);
+        self.ui.handle_focus_change(focused);
+    }
 
     /// Handles a resize of the internal window.
     pub fn resize(&mut self) {
@@ -362,7 +386,7 @@ impl State {
 
     // Rendering
     /// Renders a new frame to the internal window.
-    pub fn render(&mut self) -> Result<(), Error> {
+    pub fn render(&mut self, event_loop: &ActiveEventLoop) -> Result<(), Error> {
         self.window.request_redraw();
 
         // Render only when the surface is configured
@@ -425,6 +449,7 @@ impl State {
 
         // Do a second command encoder using a NON-SRGB view on the output texture (for the UI, who
         // prefers the linear space)
+        let out: UiOutput;
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("render encoder") });
         {
             // Create the render pass
@@ -446,7 +471,7 @@ impl State {
             render_pass.set_viewport(0.0, 0.0, self.config.width as f32, self.config.height as f32, 0.0, 1.0);
 
             // Record the renderers
-            self.ui.record_on(&self.window, &self.device, &self.queue, &mut render_pass);
+            out = self.ui.record_on(&self.window, &self.device, &self.queue, &mut render_pass);
         }
         self.queue.submit([encoder.finish()]);
 
@@ -456,7 +481,8 @@ impl State {
         self.window.pre_present_notify();
         self.queue.present(output);
 
-        // Done
+        // Done - but not before handling UI output
+        self.handle_ui_output(event_loop, out);
         Ok(())
     }
 }

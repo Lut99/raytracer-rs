@@ -73,15 +73,11 @@ pub struct CameraController {
     // Scrolling
     scroll: f64,
     // Speed & sensitivity settings
-    speed: f64,
-    sensitivity: f64,
+    pub speed: f64,
+    pub sensitivity: f64,
 }
 
 // Constructors
-impl Default for CameraController {
-    #[inline]
-    fn default() -> Self { Self::new(5.0, 1.0) }
-}
 impl CameraController {
     /// Constructor for the CameraController.
     ///

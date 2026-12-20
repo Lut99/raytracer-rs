@@ -11,9 +11,10 @@ description = "A rasterizer for showing raytracer-rs scenes and debug informatio
 [dependencies]
 bytemuck = { version = "1.25.0", features = ["derive"] }
 clap = { version = "4.6.0", features = ["derive"] }
-egui = { version = "0.38.0", features = ["default_fonts"] }
+egui = { version = "0.38.0", features = [] }
 egui-winit = "0.38.0"
 epaint = { version = "0.38.0", features = ["bytemuck"] }
+epaint_default_fonts = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
 error-trace = "4.0.0"
 humanlog = "0.3.0"
 image = "0.25.0"

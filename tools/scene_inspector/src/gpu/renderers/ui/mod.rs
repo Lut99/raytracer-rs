@@ -5,11 +5,17 @@
 //!   Implements a pipeline for the eGUI overlay.
 //
 
+// Modules
+mod ui;
+
+// Imports
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use epaint::textures as epaintt;
 use log::{debug, error, warn};
 use smallvec::SmallVec;
+pub use ui::{UiOutput, UiState};
 use wgpu::util::DeviceExt as _;
 
 use super::super::pipeline::Pipeline;
@@ -140,6 +146,8 @@ pub struct UiRenderer {
     ctx:   egui::Context,
     /// The [`egui_winit`] state to use to process inputs.
     state: Option<egui_winit::State>,
+    /// The UI state that is the mutable part of the UI.
+    ui:    UiState,
 
     // GPU - locals
     /// The locals to sent to the GPU.
@@ -181,10 +189,19 @@ impl UiRenderer {
         window: &winit::window::Window,
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
+        ui: UiState,
     ) -> Self {
         /* EGUI PREPARATION */
-        // Prepare the context
+        // Prepare the context with custom fonts
         let ctx = egui::Context::default();
+        ctx.set_fonts({
+            let mut fonts = egui::FontDefinitions::empty();
+            fonts.font_data.insert("ubuntu_light".into(), Arc::new(egui::FontData::from_static(epaint_default_fonts::UBUNTU_LIGHT)));
+            fonts.font_data.insert("emoji".into(), Arc::new(egui::FontData::from_static(epaint_default_fonts::NOTO_EMOJI_REGULAR)));
+            fonts.families.get_mut(&egui::FontFamily::Proportional).unwrap().insert(0, "ubuntu_light".into());
+            fonts.families.get_mut(&egui::FontFamily::Proportional).unwrap().insert(1, "emoji".into());
+            fonts
+        });
 
         // Prepare the state
         let limits = device.limits();
@@ -364,6 +381,7 @@ impl UiRenderer {
         Self {
             ctx,
             state: Some(state),
+            ui,
 
             locals,
             locals_buffer,
@@ -379,17 +397,6 @@ impl UiRenderer {
     }
 }
 
-// UI
-impl UiRenderer {
-    /// Draws the UI.
-    fn draw_ui(ui: &mut egui::Ui) {
-        ui.label("Hello world!");
-        if ui.button("Click me").clicked() {
-            // take some action here
-        }
-    }
-}
-
 // GPU
 impl UiRenderer {
     #[inline(always)]
@@ -398,6 +405,9 @@ impl UiRenderer {
         let Some(state) = &mut self.state else { return egui_winit::EventResponse { consumed: false, repaint: false } };
         state.on_window_event(window, event)
     }
+
+    #[inline(always)]
+    pub fn handle_focus_change(&mut self, focused: bool) { self.ui.handle_focus_change(focused); }
 
     pub fn resize(&mut self, window: &winit::window::Window, queue: &wgpu::Queue) {
         // NOTE: If the parent has already cleaned the s tate up, then there's not much to do anymore...
@@ -608,9 +618,16 @@ impl UiRenderer {
 
 
     /// Records this renderer's stuff onto a render pass.
-    pub fn record_on(&mut self, window: &winit::window::Window, device: &wgpu::Device, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn record_on(
+        &mut self,
+        window: &winit::window::Window,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) -> UiOutput {
         // NOTE: If the parent has already cleaned the s tate up, then there's not much to do anymore...
-        let Some(state) = &mut self.state else { return };
+        let mut out = UiOutput::new();
+        let Some(state) = &mut self.state else { return out };
 
         /* DRAW */
         // Hit the draw call
@@ -619,7 +636,7 @@ impl UiRenderer {
             // egui::CentralPanel::default()
             //     .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(5.0))
             //     .show(ui, |ui| Self::draw_ui(ui));
-            Self::draw_ui(ui)
+            out = Self::draw_ui(&mut self.ui, ui);
         });
 
         /* OUTPUT */
@@ -632,5 +649,6 @@ impl UiRenderer {
 
         // Handle the texture updates #2
         self.update_texs_free(full_output.textures_delta.free.drain());
+        out
     }
 }

@@ -117,7 +117,7 @@ impl ApplicationHandler<State> for App {
             // Render if requested!
             if res.repaint {
                 state.update();
-                if let Err(err) = state.render() {
+                if let Err(err) = state.render(event_loop) {
                     error!("{}", toplevel!(("Failed to run a render pass"), err));
                     event_loop.exit();
                 }
@@ -134,7 +134,7 @@ impl ApplicationHandler<State> for App {
             WindowEvent::Resized(_) => state.resize(),
             WindowEvent::RedrawRequested => {
                 state.update();
-                if let Err(err) = state.render() {
+                if let Err(err) = state.render(event_loop) {
                     error!("{}", toplevel!(("Failed to run a render pass"), err));
                     state.cleanup();
                     event_loop.exit();

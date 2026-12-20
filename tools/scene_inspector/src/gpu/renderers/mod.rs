@@ -8,7 +8,7 @@
 // Modules
 mod axes;
 mod objects;
-mod ui;
+pub mod ui;
 
 // Imports & Exports
 pub use axes::{AxesRenderer, AxisVertex};

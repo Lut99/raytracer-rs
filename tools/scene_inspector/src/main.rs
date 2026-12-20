@@ -73,7 +73,6 @@ pub fn main() -> ExitCode {
         error!("{}", toplevel!(("Failed to initialize app"), err));
         return ExitCode::FAILURE;
     }
-
     // Done
     info!("Done.");
     ExitCode::SUCCESS
