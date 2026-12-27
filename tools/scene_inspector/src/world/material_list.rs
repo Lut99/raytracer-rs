@@ -14,6 +14,7 @@ use crate::spec::materials::{LoadedMaterial, Material};
 
 /***** LIBRARY *****/
 /// A list of materials together with their renderer.
+#[derive(Debug)]
 pub struct MaterialList<M> {
     /// The list of instantiated materials.
     mats:   Vec<M>,

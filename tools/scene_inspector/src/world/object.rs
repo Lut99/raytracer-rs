@@ -6,9 +6,38 @@
 //
 
 use std::collections::HashMap;
+use std::fmt::Debug;
 
+use log::{debug, warn};
+use raytracer::specifications::{materials as rtm, objects as rto, transforms as rtt};
+
+use super::material_list::MaterialList;
 use super::vertex_list::VertexList;
+use crate::spec::materials::{Diffuse, DiffuseLight};
 use crate::spec::transforms::Transforms;
+
+
+/***** HELPER FUNCTIONS *****/
+/// Processes an object/material combination from the [`raytracer`].
+fn process<O, M, M2>(o: O, m: M2, t: Vec<rtt::Transform>, mats: &mut MaterialList<M>) -> Option<Object>
+where
+    M: Debug + PartialEq + From<M2>,
+    VertexList: From<O>,
+{
+    // Resolve the material in the diffuse list
+    let m: M = m.into();
+    let pos = mats.find_or_insert(m);
+
+    // Add the object with this material reference
+    let mut obj = Object::new();
+    obj.vs_diffuse.insert(pos, VertexList::from(o));
+    obj.transforms = Transforms::from_transforms(t);
+    debug!(target: "World::from_scene_file", "Added a {}<{}> object (originally {})", std::any::type_name::<O>(), std::any::type_name::<M>(), std::any::type_name::<M2>());
+    Some(obj)
+}
+
+
+
 
 
 /***** LIBRARY *****/
@@ -37,6 +66,49 @@ impl Object {
     /// Creates a new, empty object.
     #[inline(always)]
     pub fn new() -> Self { Self { vs_diffuse: HashMap::new(), vs_diffuse_light: HashMap::new(), transforms: Transforms::new() } }
+
+    /// Creates an object around a [raytracer] object.
+    ///
+    /// # Arguments
+    /// - `diffuse`: A [`MaterialList`] to update with any new diffuse instances we encounter.
+    /// - `diffuse_light`: A [`MaterialList`] to update with any new diffuse lights we encounter.
+    /// - `obj`: The [`JsonObject`](rto::JsonObject) to process.
+    ///
+    /// # Returns
+    /// A new Object if we could process it, or [`None`] if we didn't know (yet) what to do with the `obj`.
+    #[track_caller]
+    pub fn from_obj(diffuse: &mut MaterialList<Diffuse>, diffuse_light: &mut MaterialList<DiffuseLight>, obj: rto::JsonObject) -> Option<Self> {
+        match obj {
+            rto::JsonObject::Group(group) => {
+                warn!(target: "World::from_scene_file", "Encountered unsupported group {group:?}");
+                None
+            },
+
+            rto::JsonObject::Object(obj) => match (obj.obj, obj.mat) {
+                // Diffuse
+                (rto::DynObject::Box(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, diffuse),
+                (rto::DynObject::Box(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, diffuse),
+                (rto::DynObject::Quad(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, diffuse),
+                (rto::DynObject::Quad(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, diffuse),
+                (rto::DynObject::Triangle(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, diffuse),
+                (rto::DynObject::Triangle(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, diffuse),
+
+                // Diffuse light
+                (rto::DynObject::Box(o), rtm::Material::DiffuseLight(m)) => process(o, m, obj.transforms, diffuse_light),
+                (rto::DynObject::Quad(o), rtm::Material::DiffuseLight(m)) => process(o, m, obj.transforms, diffuse_light),
+                (rto::DynObject::Triangle(o), rtm::Material::DiffuseLight(m)) => process(o, m, obj.transforms, diffuse_light),
+
+                // Unrecognized
+                (o, m) => {
+                    warn!(target: "World::from_scene_file", "Encountered unsupported object/material combination {o:?}/{m:?}");
+                    None
+                },
+            },
+
+            #[cfg(feature = "obj")]
+            rto::JsonObject::Model(_) => panic!("Please load all external files first"),
+        }
+    }
 }
 
 // GPU
