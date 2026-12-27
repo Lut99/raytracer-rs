@@ -20,6 +20,7 @@ use crate::gpu::Depth;
 use crate::gpu::renderers::ui::{UiOutput, UiState};
 use crate::gpu::renderers::{AxesRenderer, ObjectsRenderer, UiRenderer};
 use crate::logic::camera_controller::CameraController;
+use crate::logic::settings::SettingsViewer;
 use crate::math::Camera;
 use crate::world::World;
 
@@ -75,6 +76,10 @@ impl From<wgpu::CreateSurfaceError> for Error {
 /***** LIBRARY *****/
 /// Defines the state of the [`App`](super::App).
 pub struct State {
+    // State
+    /// Persistent state not in a scene file.
+    settings: SettingsViewer,
+
     // Windows
     /// The window to render in.
     window: Arc<Window>,
@@ -119,13 +124,14 @@ impl State {
     /// Creates a new State.
     ///
     /// # Arguments
-    /// - `event_loop`: The [`ActiveEventLoop`] to use for creating windows.
+    /// - `settings`: A [`Settings`] loaded from disk representing persistent state.
     /// - `scene`: A [`SceneFile`] to render.
+    /// - `event_loop`: The [`ActiveEventLoop`] to use for creating windows.
     ///
     /// # Returns
     /// A new State.
     #[inline]
-    pub async fn new(event_loop: &ActiveEventLoop, scene: SceneFile) -> Result<Self, Error> {
+    pub async fn new(settings: SettingsViewer, scene: SceneFile, event_loop: &ActiveEventLoop) -> Result<Self, Error> {
         // Create a new window for us
         debug!(target: "State::new", "Creating window...");
         let mut window_attrs = Window::default_attributes();
@@ -206,7 +212,7 @@ impl State {
         // Create the renderers from the scene
         let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
         let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
-        let ui = UiRenderer::new(event_loop, &window, &device, wgpu::TextureFormat::Rgba8Unorm, UiState::new(5.0));
+        let ui = UiRenderer::new(event_loop, &window, &device, wgpu::TextureFormat::Rgba8Unorm, UiState::new(settings.view().scene.cam_speed as f32));
 
         // Create the world
         let mut world = World::from_scene_file(scene);
@@ -222,14 +228,17 @@ impl State {
 
         // Finally create self
         info!(target: "State::new", "Initialization success");
+        let cam_speed = settings.view().scene.cam_speed;
         Ok(Self {
+            settings,
+
             window,
             config,
             device,
             queue,
             surface,
             depth_buffer,
-            cam_controller: CameraController::new(5.0, 1.0),
+            cam_controller: CameraController::new(cam_speed, 1.0),
             cam,
 
             world,
@@ -283,6 +292,7 @@ impl State {
     /// Handles the output of the UI.
     pub fn handle_ui_output(&mut self, _event_loop: &ActiveEventLoop, out: UiOutput) {
         if let Some(cam_speed) = out.cam_speed {
+            self.settings.view_mut().scene.cam_speed = cam_speed as f64;
             self.cam_controller.speed = cam_speed as f64;
             debug!(target: "State::handle_ui_output", "Updated camera speed to {cam_speed}");
         }

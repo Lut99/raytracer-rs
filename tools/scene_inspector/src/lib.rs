@@ -29,14 +29,18 @@ use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::PhysicalKey;
 use winit::window::WindowId;
 
+use crate::logic::settings::Settings;
+
 
 /***** LIBRARY *****/
 /// Defines the toplevel application struct that handles everything.
 pub struct App {
+    /// The path, if any, of a specific settings file to load.
+    settings: Option<PathBuf>,
     /// The path to the scene file to load.
-    scene: PathBuf,
+    scene:    PathBuf,
     /// The render state of the app.
-    state: Option<State>,
+    state:    Option<State>,
 }
 
 // Constructors
@@ -44,11 +48,12 @@ impl App {
     /// Constructor for the App.
     ///
     /// # Arguments
+    /// - `settings`: The path, if any, of a specific settings file to load.
     /// - `scene`: The path of the scene file to load.
     ///
     /// # Returns
     /// A new instance of an App.
-    pub fn new(scene: PathBuf) -> Self { Self { scene, state: None } }
+    pub fn new(settings: Option<PathBuf>, scene: PathBuf) -> Self { Self { settings, scene, state: None } }
 }
 
 // Interfaces
@@ -59,8 +64,26 @@ impl ApplicationHandler<State> for App {
 
         // Create a new state with that window and that's it
         if self.state.is_none() {
+            let settings = match Settings::from_path_or_any_default(self.settings.as_ref()) {
+                Ok(settings) => settings,
+                Err(err) => {
+                    error!("{}", err.trace());
+                    error!("Using default settings instead");
+                    Settings::default()
+                },
+            };
+
             debug!("Loading scene file {:?}...", self.scene);
-            let mut scene: SceneFile = match SceneFile::from_path(&self.scene) {
+            let scene_path = match self.scene.canonicalize() {
+                Ok(scene) => scene,
+                Err(err) => {
+                    error!("{}", toplevel!(("Failed to canonicalize {:?}", self.scene), err));
+                    error!("Not loading state...");
+                    return;
+                },
+            };
+            debug!("Resolved {:?} as {scene_path:?}", self.scene);
+            let mut scene: SceneFile = match SceneFile::from_path(&scene_path) {
                 Ok(scene) => scene,
                 Err(err) => {
                     error!("{}", err.trace());
@@ -70,7 +93,7 @@ impl ApplicationHandler<State> for App {
             };
             // Load external files
             for (i, obj) in scene.objects.iter_mut().enumerate() {
-                if let Err(err) = obj.load(self.scene.parent().unwrap_or(&self.scene)) {
+                if let Err(err) = obj.load(scene_path.parent().unwrap_or(&scene_path)) {
                     error!("{}", toplevel!(("Failed to load external references in object {i}"), err));
                     error!("Not loading state...");
                     return;
@@ -78,7 +101,7 @@ impl ApplicationHandler<State> for App {
             }
 
             debug!("Creating state...");
-            self.state = match pollster::block_on(State::new(event_loop, scene)) {
+            self.state = match pollster::block_on(State::new(settings.into_viewer(scene_path), scene, event_loop)) {
                 Ok(state) => Some(state),
                 Err(err) => {
                     error!("{}", toplevel!(("Failed to create state"), err));

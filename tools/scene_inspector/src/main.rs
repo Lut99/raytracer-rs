@@ -21,10 +21,15 @@ use winit::event_loop::EventLoop;
 struct Arguments {
     /// If given, enables DEBUG- and INFO-level log messages.
     #[clap(long, global = true)]
-    debug: bool,
+    debug:    bool,
     /// If given, enables TRACE-level log messages. Implies `--debug`.
     #[clap(long, global = true)]
-    trace: bool,
+    trace:    bool,
+    /// If given, will attempt to load this settings file instead of checking the standard
+    /// locations. The standard locations are (in order of checking): current working directory,
+    /// the local config directory.
+    #[clap(short, long, global = true)]
+    settings: Option<PathBuf>,
 
     /// The scene to inspect.
     #[clap(name = "SCENE")]
@@ -68,7 +73,7 @@ pub fn main() -> ExitCode {
 
     // Initialize the app
     debug!("Initializing app...");
-    let mut app = App::new(args.scene);
+    let mut app = App::new(args.settings, args.scene);
     if let Err(err) = event_loop.run_app(&mut app) {
         error!("{}", toplevel!(("Failed to initialize app"), err));
         return ExitCode::FAILURE;
