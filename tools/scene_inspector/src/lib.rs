@@ -169,6 +169,9 @@ impl ApplicationHandler<State> for App {
             WindowEvent::MouseInput { button, state: mstate, .. } => {
                 state.handle_mouse(event_loop, button, mstate);
             },
+            WindowEvent::CursorMoved { position, .. } => {
+                state.handle_cursor_move(event_loop, position);
+            },
             WindowEvent::MouseWheel { delta, .. } => {
                 state.handle_mouse_scroll(event_loop, delta);
             },

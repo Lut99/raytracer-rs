@@ -16,6 +16,8 @@ use super::{Interval, Mat4, Rad, fty};
 /***** LIBRARY *****/
 /// Defines the projection matrix (that flattens 3D objects to our 2D screen).
 pub struct Projection {
+    /// The dimensions of the viewport.
+    pub dims:   (u32, u32),
     /// The aspect ratio of the viewport.
     pub aspect: f32,
     /// The vertical field-of-view
@@ -33,7 +35,9 @@ impl Projection {
     /// - `vfov`: The vertical field-of-view.
     /// - `z`: The [`Interval`] of objects to render; anything outside of it is cut.
     #[inline]
-    pub fn new(dims: (u32, u32), vfov: impl Into<Rad>, z: Interval) -> Self { Self { aspect: dims.0 as f32 / dims.1 as f32, vfov: vfov.into(), z } }
+    pub fn new(dims: (u32, u32), vfov: impl Into<Rad>, z: Interval) -> Self {
+        Self { dims, aspect: dims.0 as f32 / dims.1 as f32, vfov: vfov.into(), z }
+    }
 }
 
 // Projection
@@ -41,6 +45,7 @@ impl Projection {
     /// Updates the internal aspect ratio when the viewport resizes.
     #[inline(always)]
     pub fn resize(&mut self, dims: (u32, u32)) -> &mut Self {
+        self.dims = dims;
         self.aspect = dims.0 as f32 / dims.1 as f32;
         self
     }

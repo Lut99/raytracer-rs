@@ -18,8 +18,9 @@ use winit::window::Window;
 
 use crate::gpu::Depth;
 use crate::gpu::renderers::ui::{UiOutput, UiState};
-use crate::gpu::renderers::{AxesRenderer, ObjectsRenderer, UiRenderer};
+use crate::gpu::renderers::{AxesRenderer, CameraRenderer, ObjectsRenderer, UiRenderer};
 use crate::logic::camera_controller::CameraController;
+use crate::logic::raycaster::Raycaster;
 use crate::logic::settings::SettingsViewer;
 use crate::math::Camera;
 use crate::world::World;
@@ -103,12 +104,16 @@ pub struct State {
     // Pipelines
     /// All of the things we want to render.
     world: World,
+    /// A raycaster for checking object hovering.
+    raycaster: Raycaster,
     /// The axis renderer.
-    axes:  AxesRenderer,
+    axes: AxesRenderer,
+    /// The camera  renderer.
+    camera: CameraRenderer,
     /// The objects renderer.
-    objs:  ObjectsRenderer,
+    objs: ObjectsRenderer,
     /// The UI renderer.
-    ui:    UiRenderer,
+    ui: UiRenderer,
 
     // State
     /// Did we configure the surface yet?
@@ -211,6 +216,7 @@ impl State {
 
         // Create the renderers from the scene
         let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
+        let camera = CameraRenderer::new(&device, surface_format, cam.bind_group_layout());
         let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
         let ui = UiRenderer::new(event_loop, &window, &device, wgpu::TextureFormat::Rgba8Unorm, UiState::new(settings.view().scene.cam_speed as f32));
 
@@ -242,7 +248,9 @@ impl State {
             cam,
 
             world,
+            raycaster: Raycaster::new(),
             axes,
+            camera,
             objs,
             ui,
 
@@ -332,6 +340,10 @@ impl State {
 
     /// Handles mouse moves.
     ///
+    /// This handles raw device events and is used for camera controls.
+    /// [`State::handle_cursor_move()`] handles the higher level cursor moves used for UI
+    /// interaction.
+    ///
     /// # Arguments
     /// - `event_loop`: The [`ActiveEventLoop`] that we can use to communicate with the rest of
     ///   the app.
@@ -340,6 +352,21 @@ impl State {
         if self.is_mouse_pressed {
             self.cam_controller.handle_mouse(delta.0, delta.1);
         }
+    }
+
+    /// Handles cursor moves.
+    ///
+    /// This handles  the higher level cursor moves used for UI interaction.
+    /// [`State::handle_mouse_move()`] handles raw device events and is used for camera controls.
+    ///
+    /// # Arguments
+    /// - `event_loop`: The [`ActiveEventLoop`] that we can use to communicate with the rest of
+    ///   the app.
+    /// - `pos`: The current position of the mouse.
+    pub fn handle_cursor_move(&mut self, _event_loop: &ActiveEventLoop, pos: winit::dpi::PhysicalPosition<f64>) {
+        // if let Some(i) = self.raycaster.hittest((pos.x, pos.y), &self.cam, &self.world) {
+        //     debug!("Highlighting object {:?}", self.world.objs[i])
+        // }
     }
 
     /// Handles mouse scrolls.
@@ -448,6 +475,7 @@ impl State {
 
             // Record the renderers
             self.axes.record_on(&self.cam, &mut render_pass);
+            self.camera.record_on(&self.cam, &mut render_pass);
             self.objs.record_on(&self.cam, &self.world, &mut render_pass);
         }
         self.queue.submit([encoder.finish()]);
