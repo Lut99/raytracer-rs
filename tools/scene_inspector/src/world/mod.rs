@@ -58,6 +58,18 @@ impl World {
         let mut diffuse = MaterialList::new();
         let mut diffuse_light = MaterialList::new();
         let objs: Vec<Object> = scene.objects.into_iter().filter_map(|obj| Object::from_obj(&mut diffuse, &mut diffuse_light, obj)).collect();
+        println!("{diffuse:?}");
+        println!("{diffuse_light:?}");
+        println!(
+            "{:?}",
+            objs.iter()
+                .flat_map(|o| o
+                    .vs_diffuse
+                    .keys()
+                    .map(|k| format!("Diffuse {k}"))
+                    .chain(o.vs_diffuse_light.keys().map(|k| format!("DiffuseLight {k}"))))
+                .collect::<Vec<String>>()
+        );
 
         // Create the lights list from the list of objects
         let lights = LightList::from_objs(DiffuseLight::from(scene.environment.background), &diffuse_light, &objs);

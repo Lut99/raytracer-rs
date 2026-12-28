@@ -19,7 +19,14 @@ use crate::spec::transforms::Transforms;
 
 /***** HELPER FUNCTIONS *****/
 /// Processes an object/material combination from the [`raytracer`].
-fn process<O, M, M2>(o: O, m: M2, t: Vec<rtt::Transform>, mats: &mut MaterialList<M>) -> Option<Object>
+fn process<O, M, M2>(
+    orig: rto::Object<rto::DynObject, rtm::Material>,
+    o: O,
+    m: M2,
+    t: Vec<rtt::Transform>,
+    mats: &mut MaterialList<M>,
+    list_getter: impl for<'a> FnOnce(&'a mut Object) -> &'a mut HashMap<usize, VertexList>,
+) -> Option<Object>
 where
     M: Debug + PartialEq + From<M2>,
     VertexList: From<O>,
@@ -30,7 +37,8 @@ where
 
     // Add the object with this material reference
     let mut obj = Object::new();
-    obj.vs_diffuse.insert(pos, VertexList::from(o));
+    obj.orig = Some(orig);
+    list_getter(&mut obj).insert(pos, VertexList::from(o));
     obj.transforms = Transforms::from_transforms(t);
     debug!(target: "World::from_scene_file", "Added a {}<{}> object (originally {})", std::any::type_name::<O>(), std::any::type_name::<M>(), std::any::type_name::<M2>());
     Some(obj)
@@ -44,7 +52,9 @@ where
 /// Defines a single, renderable object.
 #[derive(Debug)]
 pub struct Object {
-    // Properties
+    // Original
+    /// The original `DynObject` to use for raytracing-debug purposes, if any.
+    pub orig: Option<rto::Object<rto::DynObject, rtm::Material>>,
 
     // Mesh
     /// The list of vertices with diffuse material for this object.
@@ -65,7 +75,7 @@ pub struct Object {
 impl Object {
     /// Creates a new, empty object.
     #[inline(always)]
-    pub fn new() -> Self { Self { vs_diffuse: HashMap::new(), vs_diffuse_light: HashMap::new(), transforms: Transforms::new() } }
+    pub fn new() -> Self { Self { orig: None, vs_diffuse: HashMap::new(), vs_diffuse_light: HashMap::new(), transforms: Transforms::new() } }
 
     /// Creates an object around a [raytracer] object.
     ///
@@ -84,25 +94,33 @@ impl Object {
                 None
             },
 
-            rto::JsonObject::Object(obj) => match (obj.obj, obj.mat) {
-                // Diffuse
-                (rto::DynObject::Box(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, diffuse),
-                (rto::DynObject::Box(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, diffuse),
-                (rto::DynObject::Quad(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, diffuse),
-                (rto::DynObject::Quad(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, diffuse),
-                (rto::DynObject::Triangle(o), rtm::Material::Diffuse(m)) => process(o, m, obj.transforms, diffuse),
-                (rto::DynObject::Triangle(o), rtm::Material::Lambertian(m)) => process(o, m, obj.transforms, diffuse),
+            rto::JsonObject::Object(obj) => {
+                let orig = obj.clone();
+                let rto::Object { obj, mat, transforms, volumized: _ } = obj;
+                match (obj, mat, transforms) {
+                    // Diffuse
+                    (rto::DynObject::Box(o), rtm::Material::Diffuse(m), t) => process(orig, o, m, t, diffuse, |o| &mut o.vs_diffuse),
+                    (rto::DynObject::Box(o), rtm::Material::Lambertian(m), t) => process(orig, o, m, t, diffuse, |o| &mut o.vs_diffuse),
+                    (rto::DynObject::Quad(o), rtm::Material::Diffuse(m), t) => process(orig, o, m, t, diffuse, |o| &mut o.vs_diffuse),
+                    (rto::DynObject::Quad(o), rtm::Material::Lambertian(m), t) => process(orig, o, m, t, diffuse, |o| &mut o.vs_diffuse),
+                    (rto::DynObject::Triangle(o), rtm::Material::Diffuse(m), t) => process(orig, o, m, t, diffuse, |o| &mut o.vs_diffuse),
+                    (rto::DynObject::Triangle(o), rtm::Material::Lambertian(m), t) => process(orig, o, m, t, diffuse, |o| &mut o.vs_diffuse),
 
-                // Diffuse light
-                (rto::DynObject::Box(o), rtm::Material::DiffuseLight(m)) => process(o, m, obj.transforms, diffuse_light),
-                (rto::DynObject::Quad(o), rtm::Material::DiffuseLight(m)) => process(o, m, obj.transforms, diffuse_light),
-                (rto::DynObject::Triangle(o), rtm::Material::DiffuseLight(m)) => process(o, m, obj.transforms, diffuse_light),
+                    // Diffuse light
+                    (rto::DynObject::Box(o), rtm::Material::DiffuseLight(m), t) => process(orig, o, m, t, diffuse_light, |o| &mut o.vs_diffuse_light),
+                    (rto::DynObject::Quad(o), rtm::Material::DiffuseLight(m), t) => {
+                        process(orig, o, m, t, diffuse_light, |o| &mut o.vs_diffuse_light)
+                    },
+                    (rto::DynObject::Triangle(o), rtm::Material::DiffuseLight(m), t) => {
+                        process(orig, o, m, t, diffuse_light, |o| &mut o.vs_diffuse_light)
+                    },
 
-                // Unrecognized
-                (o, m) => {
-                    warn!(target: "World::from_scene_file", "Encountered unsupported object/material combination {o:?}/{m:?}");
-                    None
-                },
+                    // Unrecognized
+                    (o, m, _) => {
+                        warn!(target: "World::from_scene_file", "Encountered unsupported object/material combination {o:?}/{m:?}");
+                        None
+                    },
+                }
             },
 
             #[cfg(feature = "obj")]

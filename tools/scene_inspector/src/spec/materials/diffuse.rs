@@ -51,6 +51,7 @@ impl Material for Diffuse {
 
     fn load_gpu(&self, device: &wgpu::Device, layout: Option<&wgpu::BindGroupLayout>) -> LoadedMaterial {
         // Load the color into a buffer
+        println!("Diffuse {:?}", self.color);
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label:    Some("diffuse color buffer"),
             contents: bytemuck::cast_slice(&self.color),
