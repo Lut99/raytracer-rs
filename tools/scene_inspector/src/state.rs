@@ -216,7 +216,7 @@ impl State {
 
         // Create the renderers from the scene
         let axes = AxesRenderer::new(&device, surface_format, cam.bind_group_layout());
-        let camera = CameraRenderer::new(&device, surface_format, cam.bind_group_layout());
+        let camera = CameraRenderer::new(&device, &queue, surface_format, &cam);
         let objs = ObjectsRenderer::new(&device, surface_format, cam.bind_group_layout());
         let ui = UiRenderer::new(event_loop, &window, &device, wgpu::TextureFormat::Rgba8Unorm, UiState::new(settings.view().scene.cam_speed as f32));
 

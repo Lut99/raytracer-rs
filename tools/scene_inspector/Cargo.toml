@@ -29,6 +29,9 @@ toml = "1.2.0"
 winit = "0.30.0"
 wgpu = "30.0.0"
 
+obj = { git = "https://github.com/Lut99/obj-rs", rev = "c8a1f4d" }
+mtllib = { git = "https://github.com/Lut99/mtllib-rs", rev = "fe5429b", features = ["pbr"] }
+
 raytracer = { path = "../..", default-features = false }
 math = { path = "../../lib/math", default-features = false, features = ["rasterizer"], package = "raytracer-math" }
 

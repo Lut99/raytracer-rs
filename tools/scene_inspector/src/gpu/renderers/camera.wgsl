@@ -11,6 +11,10 @@ struct CameraUniform {
     view_proj: mat4x4<f32>,
 }
 
+struct VertexInput {
+    @location(0) pos: vec3<f32>,
+}
+
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
 }
@@ -28,21 +32,19 @@ struct VertexOutput {
 
 /***** MAIN *****/
 @vertex
-fn vs_main(@builtin(instance_index) i: u32) -> VertexOutput {
+fn vs_main(in: VertexInput) -> VertexOutput {
+    // Write the result to out
     var out: VertexOutput;
-    let ix = i % 3;
-    let iy = i / 3;
-    if ix == 0 {
-        out.clip_position = vec4<f32>(      f32(iy), 0.0, 0.0, 1.0);
-    } else if ix == 1 {
-        out.clip_position = vec4<f32>(1.0 + f32(iy), 0.0, 0.0, 1.0);
-    } else if ix == 2 {
-        out.clip_position = vec4<f32>(      f32(iy), 1.0, 0.0, 1.0);
-    }
+    out.clip_position = camera.view_proj * vec4<f32>(in.pos, 1.0);
     return out;
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main_viewport(in: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4(1.0, 0.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs_main_camera(in: VertexOutput) -> @location(0) vec4<f32> {
     return vec4(1.0, 0.0, 0.0, 1.0);
 }

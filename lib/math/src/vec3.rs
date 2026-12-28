@@ -285,6 +285,12 @@ impl Display for Vec3 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FResult { write!(f, "({},{},{})", self.x, self.y, self.z) }
 }
 
+#[cfg(feature = "rasterizer")]
+impl Vec3 {
+    /// Returns this vector as a single-precision array.
+    #[inline(always)]
+    pub const fn as_f32(self) -> [f32; 3] { [self.x as f32, self.y as f32, self.z as f32] }
+}
 impl From<[fty; 3]> for Vec3 {
     #[inline]
     fn from(value: [fty; 3]) -> Self {

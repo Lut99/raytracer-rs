@@ -154,8 +154,6 @@ pub enum ModelFormat {
 
 
 /***** LIBRARY *****/
-
-
 /// Defines an object that loads a model from disk.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Model {

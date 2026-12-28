@@ -298,6 +298,12 @@ impl Display for Vec4 {
     fn fmt(&self, f: &mut Formatter<'_>) -> FResult { write!(f, "({},{},{},{})", self.x, self.y, self.z, self.w) }
 }
 
+#[cfg(feature = "rasterizer")]
+impl Vec4 {
+    /// Returns this vector as a single-precision array.
+    #[inline(always)]
+    pub const fn as_f32(self) -> [f32; 4] { [self.x as f32, self.y as f32, self.z as f32, self.w as f32] }
+}
 impl From<[fty; 4]> for Vec4 {
     #[inline]
     fn from(value: [fty; 4]) -> Self {

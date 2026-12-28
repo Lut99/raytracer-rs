@@ -10,7 +10,7 @@ use log::debug;
 use raytracer::specifications::scene::SceneFile;
 use wgpu::util::DeviceExt;
 
-use super::{Deg, Interval, Mat4, Projection, Vec3, Vec4};
+use super::{Deg, Interval, Mat3, Mat4, Projection, Vec3, Vec4};
 
 
 /***** CONSTANTS *****/
@@ -26,13 +26,14 @@ pub const OPENGL_TO_WGPU: Mat4 =
 /// Represents a [`raytracer::math::Camera`] but for rasterization.
 pub struct Camera {
     /// The projection takes care of projections.
-    pub proj:     Projection,
+    pub proj: Projection,
     /// The point where the camera is.
     pub lookfrom: Vec3,
     /// The point where the camera looks at.
-    pub lookat:   Vec3,
+    pub lookat: Vec3,
     /// A vector pointing to the up of the camera.
-    pub lookup:   Vec3,
+    pub lookup: Vec3,
+    /// A vector describing the Camera's rectangle (i.e., the screen) in world space.
 
     // GPU
     /// A buffer to load the raw CPU data in.
@@ -88,24 +89,61 @@ impl Camera {
     ///
     /// # Returns
     /// A 4D matrix that represents the current cammera.
-    pub fn view_proj_mat4(&self) -> Mat4 { self.proj.mat4().matmul(self.mat4()) }
+    pub fn view_proj_mat4(&self) -> Mat4 { self.proj.mat4().matmul(self.view_mat4()) }
 
     /// Builds a view matrix that moves & rotates the entire scene in accordance with the camera's
     /// position.
     ///
     /// # Returns
     /// A 4D matrix that represents the current camera's position & orientation.
-    pub fn mat4(&self) -> Mat4 { Mat4::view(self.lookfrom, self.lookat, self.lookup) }
+    pub fn view_mat4(&self) -> Mat4 { Mat4::view(self.lookfrom, self.lookat, self.lookup) }
+
+
+
+    /// Computes the viewport for this camera.
+    ///
+    /// This is the in-world representation of what the user looks through.
+    ///
+    /// # Returns
+    /// Three vectors:
+    /// - A vector pointing to the top-left corner of the screen;
+    /// - A vector defining the horizontal line, extending to the right, of that; and
+    /// - A vector defining the vertical line, extending downwards, of that.
+    pub fn viewport_mat3(&self) -> Mat3 {
+        // Compute the viewport dimensions
+        let aspect_ratio = self.proj.dims.0 as f64 / self.proj.dims.1 as f64;
+        let h = (self.proj.vfov / 2.0).tan();
+        let viewport_height = 2.0 * h;
+        let viewport_width = viewport_height * aspect_ratio;
+
+        // Compute the viewport's vectors
+        let w = (self.lookfrom - self.lookat).unit();
+        let u = self.lookup.cross(w).unit();
+        let v = w.cross(u);
+        let horizontal: Vec3 = viewport_width.as_fty() * u;
+        let vertical: Vec3 = viewport_height.as_fty() * v;
+
+        // Compute the lower left corner position of the vector (such that we can add the
+        // horizontal and vertical vectors)
+        let topleft: Vec3 = self.lookfrom - w - horizontal / 2.0 - vertical / 2.0;
+        Mat3::new(topleft, horizontal, vertical)
+    }
 }
 
 // GPU
 impl Camera {
     /// Internal helper for getting a WGPU-friendly matrix.
+    #[inline]
     fn _build_view_proj_mat4(&self) -> [[f32; 4]; 4] {
         // NOTE: We do this transposed because our matrix representation is transposed from what
         // WGPU expects.
         OPENGL_TO_WGPU.matmul(self.view_proj_mat4()).transpose().as_f32()
     }
+
+    /// Internal helper for getting a WGPU-friendly matrix of the `lookat`, `lookfrom` and `lookup`
+    /// vectors.
+    #[inline]
+    fn _build_raw_mat3(&self) -> [[f32; 3]; 3] { [self.lookfrom.as_f32(), self.lookat.as_f32(), self.lookup.as_f32()] }
 
     /// Loads GPU resources for this camera's matrix.
     ///

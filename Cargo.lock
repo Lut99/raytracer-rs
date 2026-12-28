@@ -1874,6 +1874,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mtllib"
+version = "0.1.0"
+source = "git+https://github.com/Lut99/mtllib-rs?rev=fe5429b#fe5429b4dda80272e3358aaf98183341666ee8ee"
+dependencies = [
+ "obj-tokenizer",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "naga"
 version = "30.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2058,6 +2067,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "obj"
+version = "0.1.0"
+source = "git+https://github.com/Lut99/obj-rs?rev=c8a1f4d#c8a1f4dfd9866b6c9201712edd0b3e046a43d8a7"
+dependencies = [
+ "obj-tokenizer",
+ "thiserror 2.0.20",
 ]
 
 [[package]]
@@ -2881,8 +2899,8 @@ dependencies = [
  "image",
  "indicatif",
  "log",
- "mtllib",
- "obj",
+ "mtllib 0.1.0 (git+https://github.com/Lut99/mtllib-rs?rev=b5bf50dede619534ae903b177212ea19dfd9c6b3)",
+ "obj 0.1.0 (git+https://github.com/Lut99/obj-rs?rev=c8a1f4dfd9866b6c9201712edd0b3e046a43d8a7)",
  "parking_lot",
  "paste",
  "raytracer-math",
@@ -2905,8 +2923,8 @@ dependencies = [
  "image",
  "indicatif",
  "log",
- "mtllib",
- "obj",
+ "mtllib 0.1.0 (git+https://github.com/Lut99/mtllib-rs?rev=b5bf50dede619534ae903b177212ea19dfd9c6b3)",
+ "obj 0.1.0 (git+https://github.com/Lut99/obj-rs?rev=c8a1f4dfd9866b6c9201712edd0b3e046a43d8a7)",
  "parking_lot",
  "paste",
  "serde",
@@ -2928,8 +2946,8 @@ dependencies = [
  "image",
  "indicatif",
  "log",
- "mtllib",
- "obj",
+ "mtllib 0.1.0 (git+https://github.com/Lut99/mtllib-rs?rev=b5bf50dede619534ae903b177212ea19dfd9c6b3)",
+ "obj 0.1.0 (git+https://github.com/Lut99/obj-rs?rev=c8a1f4dfd9866b6c9201712edd0b3e046a43d8a7)",
  "parking_lot",
  "paste",
  "serde",
@@ -3088,6 +3106,8 @@ dependencies = [
  "humanlog 0.3.0",
  "image",
  "log",
+ "mtllib 0.1.0 (git+https://github.com/Lut99/mtllib-rs?rev=fe5429b)",
+ "obj 0.1.0 (git+https://github.com/Lut99/obj-rs?rev=c8a1f4d)",
  "paste",
  "pollster",
  "raytracer 0.3.0",

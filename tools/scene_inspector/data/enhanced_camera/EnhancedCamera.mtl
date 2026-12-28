@@ -1,0 +1,34 @@
+# Blender 5.2.0 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl CameraFinal
+Ns 584.964966
+Ka 0.484871 0.484871 0.484871
+Ks 0.500000 0.500000 0.500000
+Ni 1.500000
+d 1.000000
+illum 3
+map_Kd C:/CameraFinal_baseColor.png
+map_Ke C:/CameraFinal_emissive.png
+map_bump -bm 1.000000 C:/CameraFinal_normal.png
+
+newmtl cameralowFINAL
+Ns 584.964966
+Ka 0.484871 0.484871 0.484871
+Ks 0.500000 0.500000 0.500000
+Ni 1.500000
+d 1.000000
+illum 3
+map_Kd C:/cameralowFINAL_baseColor.png
+map_Ke C:/cameralowFINAL_emissive.png
+map_bump -bm 1.000000 C:/cameralowFINAL_normal.png
+
+newmtl lightning000
+Ns 584.964966
+Ka 0.484871 0.484871 0.484871
+Kd 0.000000 0.000000 0.000000
+Ks 0.500000 0.500000 0.500000
+Ni 1.500000
+d 1.000000
+illum 3
+map_Ke C:/lightning000_emissive.png
